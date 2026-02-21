@@ -1,0 +1,158 @@
+from django.contrib.auth import get_user_model
+from django.db import IntegrityError, transaction
+from django.utils import timezone
+from rest_framework import status
+from rest_framework.permissions import IsAuthenticated
+from rest_framework.response import Response
+from rest_framework.views import APIView
+
+from .models import Couple
+from .serializers import CoupleSerializer
+
+User = get_user_model()
+
+
+class MyCoupleView(APIView):
+    """GET /api/couples/me/ — return the caller's current live couple."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        couple = Couple.live_for_user(request.user)
+        if not couple:
+            return Response({"detail": "You are not in a couple."}, status=status.HTTP_404_NOT_FOUND)
+        return Response(CoupleSerializer(couple).data)
+
+
+class InviteView(APIView):
+    """
+    POST   — send a couple invite to another user.
+    DELETE — cancel invite (inviter) or decline it (invited partner).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        partner_username = request.data.get("partner_username", "").strip()
+        if not partner_username:
+            return Response({"detail": "partner_username is required."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if partner_username == request.user.username:
+            return Response({"detail": "You cannot invite yourself."}, status=status.HTTP_400_BAD_REQUEST)
+
+        try:
+            partner = User.objects.get(username=partner_username)
+        except User.DoesNotExist:
+            return Response({"detail": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+
+        try:
+            with transaction.atomic():
+                couple = Couple.objects.create(
+                    user_a=request.user,
+                    user_b=partner,
+                    invited_by=request.user,
+                )
+        except IntegrityError:
+            # Partial unique constraint fired — one of the users is already in a live couple
+            if Couple.live_for_user(request.user):
+                return Response({"detail": "You are already in a couple."}, status=status.HTTP_409_CONFLICT)
+            return Response({"detail": "That user is already in a couple."}, status=status.HTTP_409_CONFLICT)
+
+        return Response(CoupleSerializer(couple).data, status=status.HTTP_201_CREATED)
+
+    def delete(self, request):
+        couple = Couple.live_for_user(request.user)
+
+        if not couple or couple.status != Couple.Status.PENDING:
+            return Response({"detail": "No pending invite to cancel or decline."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if request.user not in (couple.user_a, couple.user_b):
+            return Response({"detail": "Not allowed."}, status=status.HTTP_403_FORBIDDEN)
+
+        couple.status = Couple.Status.ENDED
+        couple.ended_at = timezone.now()
+        couple.save(update_fields=["status", "ended_at"])
+        return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class AcceptInviteView(APIView):
+    """POST /api/couples/accept/ — accept a pending invite (invited partner only)."""
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        couple = Couple.live_for_user(request.user)
+
+        if not couple or couple.status != Couple.Status.PENDING:
+            return Response({"detail": "No pending invite to accept."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if couple.user_b != request.user:
+            return Response({"detail": "Only the invited partner can accept."}, status=status.HTTP_403_FORBIDDEN)
+
+        couple.status = Couple.Status.ACTIVE
+        couple.accepted_at = timezone.now()
+        couple.save(update_fields=["status", "accepted_at"])
+        return Response(CoupleSerializer(couple).data)
+
+
+class UnlinkRequestView(APIView):
+    """
+    POST   — request to unlink. Both users must request to fully dissolve the couple.
+    DELETE — cancel your own unlink request (returns couple to ACTIVE).
+    """
+
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        couple = Couple.live_for_user(request.user)
+
+        if not couple or couple.status == Couple.Status.PENDING:
+            return Response({"detail": "You are not in an active couple."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if couple.unlink_timestamp_for(request.user) is not None:
+            return Response({"detail": "You have already requested to unlink."}, status=status.HTTP_400_BAD_REQUEST)
+
+        now = timezone.now()
+        couple.set_unlink_for(request.user, now)
+
+        both_requested = (
+            couple.unlink_requested_by_a_at is not None
+            and couple.unlink_requested_by_b_at is not None
+        )
+
+        if both_requested:
+            couple.status = Couple.Status.ENDED
+            couple.ended_at = now
+            couple.save(update_fields=[
+                "unlink_requested_by_a_at",
+                "unlink_requested_by_b_at",
+                "status",
+                "ended_at",
+            ])
+            return Response({"detail": "Couple dissolved. Both users are now free."}, status=status.HTTP_200_OK)
+
+        couple.status = Couple.Status.UNLINK_PENDING
+        couple.save(update_fields=[
+            "unlink_requested_by_a_at",
+            "unlink_requested_by_b_at",
+            "status",
+        ])
+        return Response(CoupleSerializer(couple).data)
+
+    def delete(self, request):
+        couple = Couple.live_for_user(request.user)
+
+        if not couple or couple.status != Couple.Status.UNLINK_PENDING:
+            return Response({"detail": "No unlink request to cancel."}, status=status.HTTP_400_BAD_REQUEST)
+
+        if couple.unlink_timestamp_for(request.user) is None:
+            return Response({"detail": "You have not requested to unlink."}, status=status.HTTP_400_BAD_REQUEST)
+
+        couple.set_unlink_for(request.user, None)
+        couple.status = Couple.Status.ACTIVE
+        couple.save(update_fields=[
+            "unlink_requested_by_a_at",
+            "unlink_requested_by_b_at",
+            "status",
+        ])
+        return Response(CoupleSerializer(couple).data)
