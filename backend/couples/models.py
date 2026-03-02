@@ -1,5 +1,12 @@
 from django.conf import settings
 from django.db import models
+from django.db import models, transaction
+from django.db.models import Q
+from django.contrib.auth import get_user_model
+from django.core.exceptions import ValidationError
+
+
+User = get_user_model()
 
 
 class Couple(models.Model):
@@ -56,6 +63,37 @@ class Couple(models.Model):
 
     def __str__(self):
         return f"{self.user_a} ↔ {self.user_b} [{self.status}]"
+    
+    def clean(self):
+        # 1️⃣ Prevent self-couple
+        if self.user_a_id == self.user_b_id:
+            raise ValidationError("A user cannot be in a couple with themselves.")
+
+        # 2️⃣ Check existing live couples
+        qs = Couple.objects.filter(
+            ended_at__isnull=True
+        ).filter(
+            Q(user_a=self.user_a) |
+            Q(user_b=self.user_a) |
+            Q(user_a=self.user_b) |
+            Q(user_b=self.user_b)
+        )
+
+        if self.pk:
+            qs = qs.exclude(pk=self.pk)
+
+        if qs.exists():
+            raise ValidationError("One of the users is already in a live couple.")
+
+    def save(self, *args, **kwargs):
+        with transaction.atomic():
+            # 🔒 Lock both users to avoid race condition
+            User.objects.select_for_update().filter(
+                id__in=[self.user_a_id, self.user_b_id]
+            )
+
+            self.clean()
+            return super().save(*args, **kwargs)
 
     @classmethod
     def live_for_user(cls, user):
@@ -83,3 +121,5 @@ class Couple(models.Model):
             self.unlink_requested_by_a_at = value
         else:
             self.unlink_requested_by_b_at = value
+
+
