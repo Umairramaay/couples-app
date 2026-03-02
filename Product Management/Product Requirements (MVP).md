@@ -22,7 +22,7 @@ MVP focus:
 
 - User authentication (name, email, phone)  
 - Invite partner via link  
-- Solo usage (no relationship required)  
+- Solo usage (no couple required)  
 - Personal wishlist  
 - Shared wishlist (if partnered)  
 - Discover predefined date ideas  
@@ -53,11 +53,11 @@ User provides:
 
 System creates user account.
 
-If no relationship exists → user operates in solo mode by default.
+If no couple exists → user operates in solo mode by default.
 
 ---
 
-### Step 2 – Relationship Setup
+### Step 2 – Couple Setup
 
 User chooses:
 
@@ -69,7 +69,7 @@ User chooses:
 ### Scenario A – Invite Partner
 
 1. User enters partner email or phone.  
-2. System creates a relationship record with status = `pending`.  
+2. System creates a couple record with status = `pending`.  
 3. Invite link is sent.  
 
 4. Invited user opens the link and sees:
@@ -78,13 +78,13 @@ User chooses:
 
 5. If **Accept Invitation**:
    - User signs up or logs in.
-   - Relationship status becomes `active`.
+   - Couple status becomes `active`.
 
 6. If **Continue Solo**:
    - User proceeds independently.
    - Invitation remains pending (or expires after defined time).
 
-When relationship status becomes `active`:
+When couple status becomes `active`:
 - Shared wishlist becomes available.
 - Planned dates become shared.
 
@@ -92,7 +92,7 @@ When relationship status becomes `active`:
 
 ### Scenario B – Solo Mode
 
-User skips invitation or no relationship exists.
+User skips invitation or no couple exists.
 
 - Only Personal Wishlist is available.
 - Planned dates are personal.
@@ -106,7 +106,7 @@ User skips invitation or no relationship exists.
 
 Each user always has a **Personal Wishlist**.
 
-If relationship status = `active`, a **Shared Wishlist** is also available.
+If couple status = `active`, a **Shared Wishlist** is also available.
 
 #### Personal Wishlist
 - Private to the user  
@@ -123,7 +123,7 @@ If relationship status = `active`, a **Shared Wishlist** is also available.
   - Remove ideas  
 - Each item displays who added it  
 
-If relationship is deleted:
+If couple is deleted:
 - Shared wishlist becomes inaccessible  
 - Personal wishlists remain unchanged  
 
@@ -183,7 +183,7 @@ User can plan a date from:
 Rules:
 - Only one active “Next Date” allowed at a time  
   - Per user (solo)  
-  - Per relationship (partnered)  
+  - Per couple (partnered)  
 - If solo → date is user-specific  
 - If partnered → date is shared  
 
@@ -191,18 +191,18 @@ Rules:
 
 ## 5. Data Logic (Product Level)
 
-### Relationship Model
+### Couple Model
 
-- A relationship record is created only when a user sends an invitation.
-- Relationship statuses:
+- A couple record is created only when a user sends an invitation.
+- Couple statuses:
   - `pending`
   - `active`
-- If no relationship record exists for a user → user is considered solo.
-- “Solo” is not a relationship state and does not require a database record.
+- If no couple record exists for a user → user is considered solo.
+- “Solo” is not a couple state and does not require a database record.
 
 Behavior by state:
 
-- No relationship record → personal features only.  
+- No couple record → personal features only.  
 - `pending` → users operate independently until invitation is accepted.  
 - `active` → shared features enabled.  
 
@@ -211,10 +211,10 @@ Behavior by state:
 ### Wishlist Logic
 
 - Personal Wishlist is tied directly to the user.
-- Shared Wishlist is tied to the relationship (not to individual users).
-- Shared Wishlist exists only when relationship status = `active`.
+- Shared Wishlist is tied to the couple (not to individual users).
+- Shared Wishlist exists only when couple status = `active`.
 - Shared items are visible and editable by both partners.
-- If relationship is deleted:
+- If couple is deleted:
   - Shared Wishlist becomes inaccessible.
   - Personal Wishlists remain unchanged.
 
@@ -222,11 +222,11 @@ Behavior by state:
 
 ### Planned Date Logic
 
-- If no relationship record exists → Planned Date is tied to the user.
-- If relationship status = `active` → Planned Date is tied to the relationship.
+- If no couple record exists → Planned Date is tied to the user.
+- If couple status = `active` → Planned Date is tied to the couple.
 - Only one active Planned Date allowed:
   - Per user (solo)
-  - Per relationship (partnered)
+  - Per couple (partnered)
 - Shared data updates must sync for both partners in real time.
 
 ---
@@ -234,13 +234,13 @@ Behavior by state:
 ## 6. Edge Cases
 
 - Invite expired → show error and allow resend.
-- User already in an active relationship → prevent double pairing.
-- If relationship is deleted:
+- User already in an active couple → prevent double pairing.
+- If couple is deleted:
   - Users revert to solo mode.
   - Shared Wishlist and shared Planned Dates become inaccessible.
   - Personal data remains intact.
 - If one partner deletes account:
-  - Relationship is dissolved.
+  - Couple is dissolved.
   - Remaining user switches to solo mode.
 
 ---
@@ -249,7 +249,7 @@ Behavior by state:
 
 - % users who invite a partner  
 - Average wishlist saves per user  
-- Planned dates per active relationship  
+- Planned dates per active couple  
 - 7-day retention  
 
 ---
