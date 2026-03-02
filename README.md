@@ -262,6 +262,3 @@ For issues or questions:
 4. Ensure Docker Desktop is running
 5. Try a full restart: `docker-compose down && docker-compose up -d --build`
 
----
-
-**Happy coding! 🚀**

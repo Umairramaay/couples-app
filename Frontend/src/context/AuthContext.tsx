@@ -1,18 +1,7 @@
 import { createContext, useContext, useState, useCallback } from 'react';
 import type { ReactNode } from 'react';
-import type { User } from '../services/authService';
-
-/**
- * Auth Context Type
- */
-interface AuthContextType {
-  user: User | null;
-  isAuthenticated: boolean;
-  isLoading: boolean;
-  setUser: (user: User | null) => void;
-  setIsLoading: (loading: boolean) => void;
-  logout: () => void;
-}
+import type { User, AuthContextType } from '../types/auth';
+import { authService } from '../services/authService';
 
 /**
  * Create Auth Context
@@ -28,10 +17,9 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const isAuthenticated = user !== null;
 
-  const logout = useCallback(() => {
+  const logout = useCallback(async () => {
     setUser(null);
-    localStorage.removeItem('access_token');
-    localStorage.removeItem('refresh_token');
+    await authService.clearTokens();
   }, []);
 
   const value: AuthContextType = {
