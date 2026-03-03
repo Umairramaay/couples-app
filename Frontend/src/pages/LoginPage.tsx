@@ -34,7 +34,7 @@ export default function LoginPage() {
 
     login(formData, {
       onSuccess: () => {
-        navigate('/dashboard');
+        navigate('/home');
       },
     });
   };

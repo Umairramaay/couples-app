@@ -71,6 +71,48 @@ export interface RegisterCredentials {
   phone_number: string;
 }
 
+// ==================== Couple Types ====================
+
+export interface UserProfile {
+  id: number;
+  username: string;
+  email: string;
+  country_code?: string;
+  phone_number?: string;
+  date_joined?: string;
+}
+
+export interface Couple {
+  id: number;
+  user_a: UserProfile;
+  user_b: UserProfile | null;
+  status: 'pending' | 'active' | 'unlink_pending' | 'ended';
+  created_at: string;
+  expires_at: string | null;
+  invited_by: UserProfile | null;
+  accepted_at: string | null;
+  unlink_requested_by_a_at: string | null;
+  unlink_requested_by_b_at: string | null;
+  ended_at: string | null;
+}
+
+export interface PendingInvite {
+  id: number;
+  from_user: UserProfile;
+  created_at: string;
+  expires_at: string;
+}
+
+export interface PendingInvitesResponse {
+  count: number;
+  pending_invites: PendingInvite[];
+}
+
+export interface InviteRequest {
+  partner_email?: string;
+  partner_username?: string;
+}
+
 export interface ApiError {
   [key: string]: string[] | string;
 }

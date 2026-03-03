@@ -26,24 +26,40 @@ class MyCoupleView(APIView):
 
 class InviteView(APIView):
     """
-    POST   — send a couple invite to another user.
+    POST   — send a couple invite to another user by email or username.
     DELETE — cancel invite (inviter) or decline it (invited partner).
     """
 
     permission_classes = [IsAuthenticated]
 
     def post(self, request):
+        partner_email = request.data.get("partner_email", "").strip()
         partner_username = request.data.get("partner_username", "").strip()
-        if not partner_username:
-            return Response({"detail": "partner_username is required."}, status=status.HTTP_400_BAD_REQUEST)
 
-        if partner_username == request.user.username:
-            return Response({"detail": "You cannot invite yourself."}, status=status.HTTP_400_BAD_REQUEST)
+        if not partner_email and not partner_username:
+            return Response(
+                {"detail": "Either partner_email or partner_username is required."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
 
+        # Prevent self-invite
+        if partner_username == request.user.username or partner_email == request.user.email:
+            return Response(
+                {"detail": "You cannot invite yourself."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        # Find partner by email or username
         try:
-            partner = User.objects.get(username=partner_username)
+            if partner_email:
+                partner = User.objects.get(email=partner_email)
+            else:
+                partner = User.objects.get(username=partner_username)
         except User.DoesNotExist:
-            return Response({"detail": "User not found."}, status=status.HTTP_404_NOT_FOUND)
+            return Response(
+                {"detail": "User not found."},
+                status=status.HTTP_404_NOT_FOUND
+            )
 
         try:
             with transaction.atomic():
@@ -55,8 +71,14 @@ class InviteView(APIView):
         except IntegrityError:
             # Partial unique constraint fired — one of the users is already in a live couple
             if Couple.live_for_user(request.user):
-                return Response({"detail": "You are already in a couple."}, status=status.HTTP_409_CONFLICT)
-            return Response({"detail": "That user is already in a couple."}, status=status.HTTP_409_CONFLICT)
+                return Response(
+                    {"detail": "You are already in a couple."},
+                    status=status.HTTP_409_CONFLICT
+                )
+            return Response(
+                {"detail": "That user is already in a couple."},
+                status=status.HTTP_409_CONFLICT
+            )
 
         return Response(CoupleSerializer(couple).data, status=status.HTTP_201_CREATED)
 
@@ -89,10 +111,61 @@ class AcceptInviteView(APIView):
         if couple.user_b != request.user:
             return Response({"detail": "Only the invited partner can accept."}, status=status.HTTP_403_FORBIDDEN)
 
+        # Check if invite has expired
+        if couple.is_invite_expired():
+            couple.status = Couple.Status.ENDED
+            couple.ended_at = timezone.now()
+            couple.save(update_fields=["status", "ended_at"])
+            return Response(
+                {"detail": "This invite has expired (2 days). Please ask them to send a new invite."},
+                status=status.HTTP_410_GONE
+            )
+
         couple.status = Couple.Status.ACTIVE
         couple.accepted_at = timezone.now()
         couple.save(update_fields=["status", "accepted_at"])
         return Response(CoupleSerializer(couple).data)
+
+
+class PendingInvitesView(APIView):
+    """GET /api/couples/pending-invites/ — get all pending invites for the current user."""
+
+    permission_classes = [IsAuthenticated]
+
+    def get(self, request):
+        """Return pending invites sent to the current user."""
+        pending_couples = Couple.objects.filter(
+            user_b=request.user,
+            status=Couple.Status.PENDING,
+            ended_at__isnull=True,
+        ).select_related("user_a", "user_b", "invited_by")
+
+        invites = []
+        for couple in pending_couples:
+            is_expired = couple.is_invite_expired()
+
+            # Auto-expire if needed
+            if is_expired:
+                couple.status = Couple.Status.ENDED
+                couple.ended_at = timezone.now()
+                couple.save(update_fields=["status", "ended_at"])
+                continue
+
+            invites.append({
+                "id": couple.id,
+                "from_user": {
+                    "id": couple.user_a.id,
+                    "username": couple.user_a.username,
+                    "email": couple.user_a.email,
+                },
+                "created_at": couple.created_at,
+                "expires_at": couple.expires_at,
+            })
+
+        return Response({
+            "count": len(invites),
+            "pending_invites": invites,
+        }, status=status.HTTP_200_OK)
 
 
 class UnlinkRequestView(APIView):

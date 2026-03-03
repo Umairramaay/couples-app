@@ -15,6 +15,13 @@ export const API_CONFIG = {
       HEALTH: '/accounts/health/',
       COUNTRY_CODES: '/accounts/country-codes/',
     },
+    COUPLES: {
+      ME: '/couples/me/',
+      INVITE: '/couples/invite/',
+      PENDING_INVITES: '/couples/pending-invites/',
+      ACCEPT: '/couples/accept/',
+      UNLINK: '/couples/unlink/',
+    },
   },
 } as const;
 

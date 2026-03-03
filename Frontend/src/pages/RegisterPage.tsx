@@ -96,7 +96,7 @@ export default function RegisterPage() {
 
     register(formData, {
       onSuccess: () => {
-        navigate('/dashboard');
+        navigate('/home');
       },
       onError: (err: any) => {
         const apiErrors = err?.response?.data as ApiError | undefined;
