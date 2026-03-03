@@ -9,7 +9,11 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import type { UseQueryResult } from '@tanstack/react-query';
 import { authService } from '../services/authService';
-import type { User, LoginCredentials, RegisterCredentials } from '../types/auth';
+import type { 
+  User, 
+  LoginCredentials, 
+  RegisterCredentials
+} from '../types/auth';
 import { useAuthContext } from '../context/AuthContext';
 
 /**
@@ -23,7 +27,7 @@ export const useRegister = () => {
     mutationFn: async (data: RegisterCredentials) => {
       setIsLoading(true);
       try {
-        const response = await authService.register(data.username, data.email, data.password);
+        const response = await authService.register(data);
         await authService.setTokens(response.access, response.refresh);
         setUser(response.user);
         return response;
@@ -131,6 +135,18 @@ export const useIsAuthenticated = () => {
     queryKey: ['isAuthenticated'],
     queryFn: async () => {
       return await authService.isAuthenticated();
+    },
+  });
+};
+
+/**
+ * Hook to get country codes
+ */
+export const useCountryCodes = () => {
+  return useQuery({
+    queryKey: ['countryCodes'],
+    queryFn: async () => {
+      return await authService.getCountryCodes();
     },
   });
 };
