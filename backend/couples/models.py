@@ -4,6 +4,8 @@ from django.db import models, transaction
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
+from django.utils import timezone
+from datetime import timedelta
 
 
 User = get_user_model()
@@ -42,6 +44,9 @@ class Couple(models.Model):
     # Independent unlink requests — both must be set to dissolve the couple
     unlink_requested_by_a_at = models.DateTimeField(null=True, blank=True)
     unlink_requested_by_b_at = models.DateTimeField(null=True, blank=True)
+
+    # Invite expiry — pending invites expire after 2 days
+    expires_at = models.DateTimeField(null=True, blank=True, help_text="Invite expiry time")
 
     ended_at = models.DateTimeField(null=True, blank=True)
     created_at = models.DateTimeField(auto_now_add=True)
@@ -92,8 +97,18 @@ class Couple(models.Model):
                 id__in=[self.user_a_id, self.user_b_id]
             )
 
+            # Set expiry for pending invites (2 days from creation)
+            if self.status == self.Status.PENDING and not self.expires_at:
+                self.expires_at = timezone.now() + timedelta(days=2)
+
             self.clean()
             return super().save(*args, **kwargs)
+
+    def is_invite_expired(self):
+        """Check if the pending invite has expired."""
+        if self.status != self.Status.PENDING or not self.expires_at:
+            return False
+        return timezone.now() > self.expires_at
 
     @classmethod
     def live_for_user(cls, user):

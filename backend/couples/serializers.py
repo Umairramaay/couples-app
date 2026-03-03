@@ -17,9 +17,10 @@ class CoupleSerializer(serializers.ModelSerializer):
             "user_b",
             "status",
             "invited_by",
+            "created_at",
+            "expires_at",
             "accepted_at",
             "unlink_requested_by_a_at",
             "unlink_requested_by_b_at",
             "ended_at",
-            "created_at",
         )
