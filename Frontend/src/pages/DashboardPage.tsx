@@ -5,13 +5,13 @@ import { useNavigate } from 'react-router-dom';
 export default function DashboardPage() {
   const navigate = useNavigate();
   const { user } = useAuthContext();
-  const { logout } = useLogout();
+  const logoutMutation = useLogout();
   const { data: currentUser, isLoading, isError } = useCurrentUser();
 
   const displayUser = currentUser || user;
 
   const handleLogout = () => {
-    logout();
+    logoutMutation.mutate();
     navigate('/login');
   };
 

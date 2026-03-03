@@ -1,7 +1,7 @@
 # Django & REST Framework
 Django==4.2.28
 djangorestframework==3.14.0
-djangorestframework-simplejwt==5.3.2
+djangorestframework-simplejwt==5.3.1
 
 # CORS
 django-cors-headers==4.3.1
@@ -30,3 +30,13 @@ redis==5.0.1
 # Testing & Development
 pytest==7.4.3
 pytest-django==4.7.0
+pytest-cov==4.1.0
+
+# Production Server
+gunicorn==21.2.0
+
+# Code Quality
+pylint==3.0.3
+black==24.1.1
+flake8==7.0.0
+bandit==1.7.5

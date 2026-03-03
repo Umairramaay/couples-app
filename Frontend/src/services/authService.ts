@@ -1,28 +1,17 @@
 import { apiClient } from './apiClient';
+import { storage } from './storage';
 import { API_CONFIG, TOKEN_KEY } from '../config/api';
+import type { 
+  User, 
+  LoginResponse, 
+  RegisterResponse, 
+  CurrentUserResponse 
+} from '../types/auth';
 
 /**
- * Type definitions for auth responses
+ * Re-export types for backwards compatibility
  */
-export interface User {
-  id: number;
-  username: string;
-  email: string;
-  date_joined: string;
-}
-
-export interface LoginResponse {
-  access: string;
-  refresh: string;
-}
-
-export interface RegisterResponse {
-  user: User;
-  access: string;
-  refresh: string;
-}
-
-export interface CurrentUserResponse extends User {}
+export type { User, LoginResponse, RegisterResponse, CurrentUserResponse };
 
 /**
  * Authentication Service
@@ -96,39 +85,40 @@ export const authService = {
   },
 
   /**
-   * Store tokens in localStorage
+   * Store tokens in storage (localStorage for web, AsyncStorage for mobile)
    */
-  setTokens: (accessToken: string, refreshToken: string) => {
-    localStorage.setItem(TOKEN_KEY.ACCESS, accessToken);
-    localStorage.setItem(TOKEN_KEY.REFRESH, refreshToken);
+  setTokens: async (accessToken: string, refreshToken: string) => {
+    await storage.setItem(TOKEN_KEY.ACCESS, accessToken);
+    await storage.setItem(TOKEN_KEY.REFRESH, refreshToken);
   },
 
   /**
-   * Get access token from localStorage
+   * Get access token from storage
    */
-  getAccessToken: (): string | null => {
-    return localStorage.getItem(TOKEN_KEY.ACCESS);
+  getAccessToken: async (): Promise<string | null> => {
+    return await storage.getItem(TOKEN_KEY.ACCESS);
   },
 
   /**
-   * Get refresh token from localStorage
+   * Get refresh token from storage
    */
-  getRefreshToken: (): string | null => {
-    return localStorage.getItem(TOKEN_KEY.REFRESH);
+  getRefreshToken: async (): Promise<string | null> => {
+    return await storage.getItem(TOKEN_KEY.REFRESH);
   },
 
   /**
    * Clear all stored tokens
    */
-  clearTokens: () => {
-    localStorage.removeItem(TOKEN_KEY.ACCESS);
-    localStorage.removeItem(TOKEN_KEY.REFRESH);
+  clearTokens: async () => {
+    await storage.removeItem(TOKEN_KEY.ACCESS);
+    await storage.removeItem(TOKEN_KEY.REFRESH);
   },
 
   /**
    * Check if user is authenticated
    */
-  isAuthenticated: (): boolean => {
-    return !!localStorage.getItem(TOKEN_KEY.ACCESS);
+  isAuthenticated: async (): Promise<boolean> => {
+    const token = await storage.getItem(TOKEN_KEY.ACCESS);
+    return !!token;
   },
 };
