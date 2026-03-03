@@ -24,13 +24,26 @@ export const useRegister = (setUser?: (user: User | null) => void, setIsLoading?
     mutationFn: async (data: RegisterCredentials) => {
       setIsLoading?.(true);
       try {
-        const response = await authService.register(data.username, data.email, data.password);
+        const response = await authService.register(data);
         await authService.setTokens(response.access, response.refresh);
         setUser?.(response.user);
         return response;
       } finally {
         setIsLoading?.(false);
       }
+    },
+  });
+};
+
+/**
+ * Hook to get country codes
+ * Works on both React and React Native
+ */
+export const useCountryCodes = () => {
+  return useQuery({
+    queryKey: ['countryCodes'],
+    queryFn: async () => {
+      return await authService.getCountryCodes();
     },
   });
 };

@@ -5,13 +5,15 @@ import type {
   User, 
   LoginResponse, 
   RegisterResponse, 
-  CurrentUserResponse 
+  CurrentUserResponse,
+  CountryCodesResponse,
+  RegisterCredentials
 } from '../types/auth';
 
 /**
  * Re-export types for backwards compatibility
  */
-export type { User, LoginResponse, RegisterResponse, CurrentUserResponse };
+export type { User, LoginResponse, RegisterResponse, CurrentUserResponse, CountryCodesResponse, RegisterCredentials };
 
 /**
  * Authentication Service
@@ -19,20 +21,22 @@ export type { User, LoginResponse, RegisterResponse, CurrentUserResponse };
  */
 export const authService = {
   /**
-   * Register a new user account
+   * Register a new user account with phone number
    */
-  register: async (
-    username: string,
-    email: string,
-    password: string
-  ): Promise<RegisterResponse> => {
+  register: async (data: RegisterCredentials): Promise<RegisterResponse> => {
     const response = await apiClient.post<RegisterResponse>(
       API_CONFIG.ENDPOINTS.AUTH.REGISTER,
-      {
-        username,
-        email,
-        password,
-      }
+      data
+    );
+    return response.data;
+  },
+
+  /**
+   * Get available country codes
+   */
+  getCountryCodes: async (): Promise<CountryCodesResponse> => {
+    const response = await apiClient.get<CountryCodesResponse>(
+      API_CONFIG.ENDPOINTS.AUTH.COUNTRY_CODES
     );
     return response.data;
   },

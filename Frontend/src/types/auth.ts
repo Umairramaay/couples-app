@@ -11,7 +11,22 @@ export interface User {
   id: number;
   username: string;
   email: string;
+  country_code?: string;
+  phone_number?: string;
+  full_phone_number?: string;
   date_joined: string;
+}
+
+export interface CountryCode {
+  code: string;
+  countries: string[];
+  description: string;
+  example: string;
+}
+
+export interface CountryCodesResponse {
+  count: number;
+  country_codes: CountryCode[];
 }
 
 // ==================== Authentication Types ====================
@@ -51,6 +66,13 @@ export interface RegisterCredentials {
   username: string;
   email: string;
   password: string;
+  password2: string;
+  country_code: string;
+  phone_number: string;
+}
+
+export interface ApiError {
+  [key: string]: string[] | string;
 }
 
 export interface UseMutationResult<TData, TError> {

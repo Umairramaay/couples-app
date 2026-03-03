@@ -13,6 +13,7 @@ export const API_CONFIG = {
       REFRESH: '/accounts/token/refresh/',
       ME: '/accounts/me/',
       HEALTH: '/accounts/health/',
+      COUNTRY_CODES: '/accounts/country-codes/',
     },
   },
 } as const;
