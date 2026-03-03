@@ -1,6 +1,6 @@
 # Multi-stage build for React frontend
 # Stage 1: Build
-FROM node:20-alpine as build
+FROM node:20-alpine AS build
 
 WORKDIR /app
 
@@ -26,7 +26,7 @@ ENV NODE_ENV=${ENVIRONMENT}
 RUN npm run build
 
 # Stage 2: Development (with hot reload)
-FROM node:20-alpine as development
+FROM node:20-alpine AS development
 
 WORKDIR /app
 
@@ -41,7 +41,7 @@ EXPOSE 5173
 CMD ["npm", "run", "dev"]
 
 # Stage 3: Production (serve with nginx)
-FROM nginx:alpine as production
+FROM nginx:alpine AS production
 
 # Copy nginx config from build stage
 COPY --from=build /tmp/nginx.conf /etc/nginx/conf.d/default.conf
