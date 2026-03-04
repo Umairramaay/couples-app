@@ -117,6 +117,89 @@ export interface ApiError {
   [key: string]: string[] | string;
 }
 
+// ==================== Wishlist Types ====================
+
+export interface WishlistItem {
+  id: number;
+  scope: 'user' | 'couple';
+  user: number | null;
+  couple: number | null;
+  title: string;
+  description?: string;
+  status: 'active' | 'planned' | 'archived';
+  created_by: UserProfile;
+  shared_at: string | null;
+  shared_by: UserProfile | null;
+  source_user: UserProfile | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface WishlistResponse {
+  count: number;
+  results: WishlistItem[];
+}
+
+export interface CreateWishlistRequest {
+  scope: 'user' | 'couple';
+  user?: number | null;
+  couple?: number | null;
+  title: string;
+  description?: string;
+  status?: 'active' | 'planned' | 'archived';
+}
+
+export interface UpdateWishlistRequest {
+  scope?: 'user' | 'couple';
+  title?: string;
+  description?: string;
+  status?: 'active' | 'planned' | 'archived';
+}
+
+// ==================== Planned Dates Types ====================
+
+export interface PlannedDate {
+  id: number;
+  scope: 'user' | 'couple';
+  user: number | null;
+  couple: number | null;
+  wishlist_item: WishlistItem | null;
+  wishlist_item_id: number | null;
+  scheduled_at: string | null;
+  location: string | null;
+  note: string | null;
+  status: 'planned' | 'completed' | 'canceled';
+  created_by: UserProfile;
+  shared_at: string | null;
+  shared_by: UserProfile | null;
+  source_user: UserProfile | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export interface PlannedDatesResponse {
+  count: number;
+  results: PlannedDate[];
+}
+
+export interface CreatePlannedDateRequest {
+  scope: 'user' | 'couple';
+  user?: number | null;
+  couple?: number | null;
+  wishlist_item_id?: number | null;
+  scheduled_at?: string;
+  location?: string;
+  note?: string;
+  status?: 'planned' | 'completed' | 'canceled';
+}
+
+export interface UpdatePlannedDateRequest {
+  scheduled_at?: string;
+  location?: string;
+  note?: string;
+  status?: 'planned' | 'completed' | 'canceled';
+}
+
 export interface UseMutationResult<TData, TError> {
   mutate: (data: any, options?: any) => void;
   isPending: boolean;

@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../context/AuthContext';
 import {
   useCurrentCouple,
@@ -12,6 +13,7 @@ import {
 import type { InviteRequest } from '../types/auth';
 
 export default function HomePage() {
+  const navigate = useNavigate();
   const { user, logout } = useAuthContext();
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showPendingModal, setShowPendingModal] = useState(false);
@@ -97,6 +99,22 @@ export default function HomePage() {
       </header>
 
       <main className="max-w-7xl mx-auto px-4 py-8">
+        {/* Quick Navigation */}
+        <div className="grid grid-cols-2 gap-4 mb-8">
+          <button
+            onClick={() => navigate('/wishlist')}
+            className="bg-blue-700 hover:bg-blue-600 text-white px-6 py-4 rounded-lg font-semibold transition text-center"
+          >
+            💝 Wishlist
+          </button>
+          <button
+            onClick={() => navigate('/planned-dates')}
+            className="bg-pink-700 hover:bg-pink-600 text-white px-6 py-4 rounded-lg font-semibold transition text-center"
+          >
+            📅 Planned Dates
+          </button>
+        </div>
+
         {/* Loading State */}
         {loadingCouple && loadingPending && (
           <div className="text-center py-12">
@@ -151,11 +169,21 @@ export default function HomePage() {
                 <p className="text-gray-200 mb-1">Status: <span className="text-green-400 font-semibold">Active ✅</span></p>
                 <p className="text-sm text-gray-300">Linked since: {formatDate(couple.created_at)}</p>
                 <div className="mt-4">
-                  <p className="text-sm text-gray-300 mb-2">Shared Features Unlocked:</p>
-                  <ul className="text-sm text-gray-300 space-y-1">
-                    <li>✅ Shared Wishlist</li>
-                    <li>✅ Shared Planned Date</li>
-                  </ul>
+                  <p className="text-sm text-gray-300 mb-3">Shared Features:</p>
+                  <div className="flex gap-2">
+                    <button
+                      onClick={() => navigate('/wishlist')}
+                      className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded font-medium transition"
+                    >
+                      💝 Shared Wishlist
+                    </button>
+                    <button
+                      onClick={() => navigate('/planned-dates')}
+                      className="px-3 py-1 bg-pink-600 hover:bg-pink-700 text-white text-sm rounded font-medium transition"
+                    >
+                      📅 Plan Dates
+                    </button>
+                  </div>
                 </div>
               </div>
               <button
