@@ -22,6 +22,15 @@ export const API_CONFIG = {
       ACCEPT: '/couples/accept/',
       UNLINK: '/couples/unlink/',
     },
+    PLANS: {
+      WISHLIST: '/plans/wishlist/',
+      WISHLIST_PERSONAL: '/plans/wishlist/personal/',
+      WISHLIST_COUPLE: '/plans/wishlist/couple/',
+      PLANNED_DATES: '/plans/planned-dates/',
+      PLANNED_DATES_PERSONAL: '/plans/planned-dates/personal/',
+      PLANNED_DATES_COUPLE: '/plans/planned-dates/couple/',
+      PLANNED_DATES_CURRENT: '/plans/planned-dates/current/',
+    },
   },
 } as const;
 
