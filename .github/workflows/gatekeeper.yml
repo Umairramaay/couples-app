@@ -1,0 +1,14 @@
+name: Gatekeeper
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  check-push:
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    steps:
+      - name: Sound the Alarm
+        run: |
+          echo "Direct push to main is not allowed! Create a pull request instead."
