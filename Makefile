@@ -1,4 +1,4 @@
-.PHONY: help build up down logs clean test dev prod
+.PHONY: help init dev build logs ps shell clean rebuild test
 
 # Colors for output
 BLUE := \033[0;34m
@@ -6,97 +6,96 @@ GREEN := \033[0;32m
 NC := \033[0m # No Color
 
 help:
-	@echo "$(BLUE)Couples App - Docker Commands$(NC)"
+	@echo "$(BLUE)Couples App - Unified Docker Setup$(NC)"
 	@echo ""
-	@echo "Setup:"
-	@echo "  make init              Initialize environment and setup"
+	@echo "Setup & Environment:"
+	@echo "  make init              Copy .env.example to .env"
 	@echo ""
-	@echo "Development:"
-	@echo "  make dev               Start development environment"
-	@echo "  make dev-build         Rebuild all images for development"
-	@echo "  make dev-down          Stop development environment"
+	@echo "Development (via .env ENVIRONMENT=development):"
+	@echo "  make dev               Start development environment (docker-compose up -d)"
+	@echo "  make build             Rebuild all images"
+	@echo "  make down              Stop all containers"
 	@echo ""
-	@echo "Production:"
-	@echo "  make prod              Start production environment"
-	@echo "  make prod-build        Rebuild all images for production"
-	@echo "  make prod-down         Stop production environment"
-	@echo ""
-	@echo "Testing:"
-	@echo "  make test              Run tests"
-	@echo "  make test-backend      Run backend tests only"
-	@echo "  make test-frontend     Run frontend tests only"
+	@echo "Production (via .env.production.example):"
+	@echo "  Edit .env to ENVIRONMENT=production, then use 'make dev' with prod .env"
 	@echo ""
 	@echo "Utilities:"
 	@echo "  make logs              View all service logs"
-	@echo "  make logs-backend      View backend logs"
-	@echo "  make logs-frontend     View frontend logs"
-	@echo "  make logs-db           View database logs"
+	@echo "  make logs-backend      View backend logs only"
+	@echo "  make logs-frontend     View frontend logs only"
+	@echo "  make logs-db           View database logs only"
 	@echo "  make ps                Show running containers"
 	@echo "  make shell-backend     Shell into backend container"
 	@echo "  make shell-frontend    Shell into frontend container"
-	@echo "  make shell-db          Connect to PostgreSQL"
-	@echo "  make redis-cli         Connect to Redis"
-	@echo "  make clean             Remove all containers and volumes"
-	@echo "  make rebuild           Rebuild all images from scratch"
+	@echo "  make db-shell          Connect to PostgreSQL database"
+	@echo "  make clean             Remove containers, volumes, and images"
+	@echo "  make rebuild           Full rebuild (clean + build)"
+	@echo ""
+	@echo "Note: All configuration comes from .env file"
+	@echo "      Control environment via ENVIRONMENT variable"
 	@echo ""
 
 init:
 	@echo "$(BLUE)Initializing environment...$(NC)"
-	@chmod +x docker/entrypoint.sh docker/frontend-entrypoint.sh
-	@cp -n .env.example .env.docker || echo "$(GREEN).env.docker already exists$(NC)"
+	@cp -n .env.example .env || echo "$(GREEN).env already exists$(NC)"
 	@echo "$(GREEN)Setup complete! Run 'make dev' to start$(NC)"
 
-# Development targets
+# Main targets
 dev:
-	@echo "$(BLUE)Starting development environment...$(NC)"
+	@echo "$(BLUE)Starting services with docker-compose...$(NC)"
 	docker-compose up -d
-	@echo "$(GREEN)Development environment started$(NC)"
+	@echo "$(GREEN)✓ Services started$(NC)"
+	@echo ""
 	@echo "Frontend: http://localhost:5173"
-	@echo "Backend: http://localhost:8000"
-	@echo "Admin: http://localhost:8000/admin (admin/admin123)"
-	@echo "PgAdmin: http://localhost:5050 (admin@example.com/admin)"
-	@echo "Redis Commander: http://localhost:8081"
+	@echo "Backend:  http://localhost:8000"
+	@echo "Admin:    http://localhost:8000/admin"
+	@echo ""
 
-dev-build:
-	@echo "$(BLUE)Building development images...$(NC)"
-	docker-compose up --build -d
-	@echo "$(GREEN)Development images built and started$(NC)"
-
-dev-down:
-	@echo "$(BLUE)Stopping development environment...$(NC)"
+down:
+	@echo "$(BLUE)Stopping all services...$(NC)"
 	docker-compose down
-	@echo "$(GREEN)Development environment stopped$(NC)"
+	@echo "$(GREEN)✓ All services stopped$(NC)"
 
-# Production targets
-prod:
-	@echo "$(BLUE)Starting production environment...$(NC)"
-	docker-compose -f docker-compose.yml -f docker-compose.prod.yml up -d
-	@echo "$(GREEN)Production environment started$(NC)"
-	@echo "Frontend: http://localhost"
-	@echo "API: http://localhost/api"
+build:
+	@echo "$(BLUE)Building images...$(NC)"
+	docker-compose build
+	@echo "$(GREEN)✓ Build complete$(NC)"
 
-prod-build:
-	@echo "$(BLUE)Building production images...$(NC)"
-	docker-compose -f docker-compose.yml -f docker-compose.prod.yml up --build -d
-	@echo "$(GREEN)Production images built and started$(NC)"
+# Logging
+logs:
+	docker-compose logs -f
 
-prod-down:
-	@echo "$(BLUE)Stopping production environment...$(NC)"
-	docker-compose -f docker-compose.yml -f docker-compose.prod.yml down
-	@echo "$(GREEN)Production environment stopped$(NC)"
+logs-backend:
+	docker-compose logs -f backend
 
-# Testing targets
-test:
-	@echo "$(BLUE)Running all tests...$(NC)"
-	docker-compose exec backend pytest -v
+logs-frontend:
+	docker-compose logs -f frontend
 
-test-backend:
-	@echo "$(BLUE)Running backend tests...$(NC)"
-	docker-compose exec backend pytest -v
+logs-db:
+	docker-compose logs -f db
 
-test-frontend:
-	@echo "$(BLUE)Running frontend tests...$(NC)"
-	docker-compose exec frontend npm test
+# Container access
+ps:
+	docker-compose ps
+
+shell-backend:
+	docker-compose exec backend /bin/bash
+
+shell-frontend:
+	docker-compose exec frontend /bin/sh
+
+db-shell:
+	docker-compose exec db psql -U $${DB_USER:-couples_user} -d $${DB_NAME:-couples_db}
+
+# Cleanup
+clean:
+	@echo "$(BLUE)Cleaning up containers, volumes, and images...$(NC)"
+	docker-compose down -v
+	docker rmi couples-app-backend couples-app-frontend 2>/dev/null || true
+	@echo "$(GREEN)✓ Cleanup complete$(NC)"
+
+rebuild: clean build dev
+	@echo "$(GREEN)✓ Full rebuild and restart complete$(NC)"
 
 test-coverage:
 	@echo "$(BLUE)Running tests with coverage...$(NC)"
