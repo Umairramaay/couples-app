@@ -26,9 +26,11 @@ env/
 ENV/
 
 # Environment variables
-.env
-.env.*
-!.env.example
+.env                                      # Local development config (NEVER commit)
+.env.local                               # Local overrides
+.env.*.local                             # Environment-specific local overrides
+!.env.example                            # Template for developers (commit this)
+!.env.production.example                 # Template for production (commit this)
 
 # IDEs
 .vscode/

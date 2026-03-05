@@ -11,6 +11,10 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 """
 import os
 from pathlib import Path
+from dotenv import load_dotenv
+
+# Load environment variables from .env file
+load_dotenv()
 
 # Build paths inside the project like this: BASE_DIR / 'subdir'.
 BASE_DIR = Path(__file__).resolve().parent.parent
@@ -20,17 +24,17 @@ BASE_DIR = Path(__file__).resolve().parent.parent
 # See https://docs.djangoproject.com/en/4.2/howto/deployment/checklist/
 
 # SECURITY WARNING: keep the secret key used in production secret!
-SECRET_KEY = 'django-insecure-2i521ej(e@q73cf!(1dso0p_bce7h*5y1=$pi=^xcyn4h@!*a('
+SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-2i521ej(e@q73cf!(1dso0p_bce7h*5y1=$pi=^xcyn4h@!*a(")
 
 # SECURITY WARNING: don't run with debug turned on in production!
-DEBUG = True
+DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 
-# ALLOWED_HOSTS = ["localhost", "127.0.0.1", "0.0.0.0"]
-ALLOWED_HOSTS = ["*"]  # For development only; restrict in production
-
+ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0").split(",")
 
 
-# Application definition
+# Application definition - Conditionally include Redis/Channels
+USE_REDIS = os.getenv("USE_REDIS", "False").lower() == "true"
+USE_CHANNELS = os.getenv("USE_CHANNELS", "False").lower() == "true"
 
 INSTALLED_APPS = [
     # Django
@@ -46,7 +50,6 @@ INSTALLED_APPS = [
     "rest_framework_simplejwt",
     "rest_framework_simplejwt.token_blacklist",
     "corsheaders",
-    "channels",
 
     # Local apps
     "accounts",
@@ -54,6 +57,10 @@ INSTALLED_APPS = [
     "plans",
     "chat",
 ]
+
+# Conditionally add Channels if enabled
+if USE_CHANNELS:
+    INSTALLED_APPS.insert(7, "channels")
 
 MIDDLEWARE = [
     "django.middleware.security.SecurityMiddleware",
@@ -87,7 +94,10 @@ TEMPLATES = [
 ]
 
 WSGI_APPLICATION = 'pulse.wsgi.application'
-ASGI_APPLICATION = 'pulse.asgi.application'
+
+# Only set ASGI if using Channels
+if USE_CHANNELS:
+    ASGI_APPLICATION = 'pulse.asgi.application'
 
 # Database
 # https://docs.djangoproject.com/en/4.2/ref/settings/#databases
@@ -115,26 +125,27 @@ SIMPLE_JWT = {
 
 DATABASES = {
     "default": {
-        "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("POSTGRES_DB", "pulse"),
-        "USER": os.getenv("POSTGRES_USER", "postgres"),
-        "PASSWORD": os.getenv("POSTGRES_PASSWORD", "postgres"),
-        "HOST": os.getenv("POSTGRES_HOST", "127.0.0.1"),
-        "PORT": os.getenv("POSTGRES_PORT", "5432"),
+        "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.postgresql"),
+        "NAME": os.getenv("DB_NAME", "couples_db"),
+        "USER": os.getenv("DB_USER", "couples_user"),
+        "PASSWORD": os.getenv("DB_PASSWORD", "couples_password_123"),
+        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
+        "PORT": os.getenv("DB_PORT", "5432"),
     }
 }
 
-
-REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
-
-CHANNEL_LAYERS = {
-    "default": {
-        "BACKEND": "channels_redis.core.RedisChannelLayer",
-        "CONFIG": {
-            "hosts": [(REDIS_HOST, 6379)],
+# Conditionally configure Redis and Channels
+if USE_REDIS and USE_CHANNELS:
+    REDIS_HOST = os.getenv("REDIS_HOST", "127.0.0.1")
+    
+    CHANNEL_LAYERS = {
+        "default": {
+            "BACKEND": "channels_redis.core.RedisChannelLayer",
+            "CONFIG": {
+                "hosts": [(REDIS_HOST, 6379)],
+            },
         },
-    },
-}
+    }
 
 # Password validation
 # https://docs.djangoproject.com/en/4.2/ref/settings/#auth-password-validators
@@ -179,13 +190,6 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CORS Configuration
-CORS_ALLOWED_ORIGINS = [
-    "http://localhost:5173",
-    "http://127.0.0.1:5173",
-    "http://localhost:3000",
-    "http://127.0.0.1:3000",
-    "http://frontend:5173",
-    "http://frontend:3000",
-]
+CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
 
 CORS_ALLOW_CREDENTIALS = False

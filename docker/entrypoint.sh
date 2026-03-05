@@ -3,41 +3,47 @@
 
 set -e
 
-# Wait for PostgreSQL to be ready
-echo "Waiting for PostgreSQL..."
-while ! pg_isready -h $POSTGRES_HOST -U $POSTGRES_USER -p $POSTGRES_PORT; do
-  sleep 1
-done
-echo "PostgreSQL is ready!"
+# Environment variables
+DB_HOST=${DB_HOST:-db}
+DB_PORT=${DB_PORT:-5432}
+DB_USER=${DB_USER:-couples_user}
+DJANGO_SUPERUSER_USERNAME=${DJANGO_SUPERUSER_USERNAME:-admin}
+DJANGO_SUPERUSER_EMAIL=${DJANGO_SUPERUSER_EMAIL:-admin@example.com}
+DJANGO_SUPERUSER_PASSWORD=${DJANGO_SUPERUSER_PASSWORD:-admin123}
 
-# Wait for Redis to be ready
-echo "Waiting for Redis..."
-while ! redis-cli -h $REDIS_HOST -p $REDIS_PORT -a $REDIS_PASSWORD ping > /dev/null 2>&1; do
-  sleep 1
+# Wait for PostgreSQL to be ready
+echo "Waiting for PostgreSQL at ${DB_HOST}:${DB_PORT}..."
+while ! pg_isready -h ${DB_HOST} -U ${DB_USER} -p ${DB_PORT} 2>/dev/null; do
+  echo "PostgreSQL not ready, waiting..."
+  sleep 2
 done
-echo "Redis is ready!"
+echo "✓ PostgreSQL is ready!"
 
 # Run migrations
-echo "Running migrations..."
+echo "Running database migrations..."
 python manage.py migrate --noinput
+echo "✓ Migrations completed!"
 
 # Collect static files
 echo "Collecting static files..."
 python manage.py collectstatic --noinput
+echo "✓ Static files collected!"
 
-# Create superuser if in development and doesn't exist
-if [ "$DEBUG" = "True" ]; then
-  echo "Setting up development data..."
-  python manage.py shell << END
+# Create superuser from environment variables
+echo "Setting up superuser..."
+python manage.py shell << END
 from django.contrib.auth import get_user_model
 User = get_user_model()
-if not User.objects.filter(username='admin').exists():
-    User.objects.create_superuser('admin', 'admin@example.com', 'admin123')
-    print("Created superuser: admin/admin123")
+username = "${DJANGO_SUPERUSER_USERNAME}"
+email = "${DJANGO_SUPERUSER_EMAIL}"
+password = "${DJANGO_SUPERUSER_PASSWORD}"
+
+if not User.objects.filter(username=username).exists():
+    User.objects.create_superuser(username, email, password)
+    print(f"✓ Created superuser: {username}")
 else:
-    print("Admin user already exists")
+    print(f"✓ Superuser already exists: {username}")
 END
-fi
 
 # Execute the main command
 echo "Starting application..."

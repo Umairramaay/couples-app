@@ -1,132 +1,144 @@
 version: "3.9"
 
+# Unified docker-compose configuration for all environments
+# Environment is set via ENVIRONMENT variable in .env (development/production)
+# 
+# Usage:
+#   Development:  docker-compose up -d
+#   Production:   ENVIRONMENT=production docker-compose up -d
+#
+# All configuration comes from .env file
+
 services:
   # PostgreSQL Database
   db:
     image: postgres:16-alpine
     container_name: couples-db
     environment:
-      POSTGRES_DB: ${POSTGRES_DB:-pulse}
-      POSTGRES_USER: ${POSTGRES_USER:-pulse}
-      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-pulse}
+      POSTGRES_DB: ${DB_NAME:-couples_db}
+      POSTGRES_USER: ${DB_USER:-couples_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-couples_password_123}
       POSTGRES_INITDB_ARGS: "--encoding=UTF8"
     volumes:
       - postgres_data:/var/lib/postgresql/data
-      - ./backend/docker/init-db.sql:/docker-entrypoint-initdb.d/init.sql
     ports:
-      - "5433:5432"
+      - "${DB_PORT_EXPOSE:-5433}:5432"
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-pulse}"]
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-couples_user}"]
       interval: 10s
       timeout: 5s
       retries: 5
     networks:
       - couples-network
-
-  # Redis Cache & Message Broker
-  redis:
-    image: redis:7-alpine
-    container_name: couples-redis
-    command: redis-server --appendonly yes --requirepass ${REDIS_PASSWORD:-redispass}
-    volumes:
-      - redis_data:/data
-    ports:
-      - "6379:6379"
-    healthcheck:
-      test: ["CMD", "redis-cli", "--raw", "incr", "ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 5
-    networks:
-      - couples-network
+    restart: ${RESTART_POLICY:-unless-stopped}
+    deploy:
+      resources:
+        limits:
+          cpus: "${DB_CPUS_LIMIT:-2}"
+          memory: ${DB_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: "${DB_CPUS_RESERVE:-1}"
+          memory: ${DB_MEMORY_RESERVE:-512M}
 
   # Django Backend API
   backend:
     build:
       context: ./backend
       dockerfile: Dockerfile
+      target: ${ENVIRONMENT:-development}
       args:
         - ENVIRONMENT=${ENVIRONMENT:-development}
     container_name: couples-backend
-    command: >
-      sh -c "python manage.py migrate &&
-             daphne -b 0.0.0.0 -p 8000 pulse.asgi:application"
+    env_file:
+      - .env
     environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - PYTHONUNBUFFERED=1
       - DEBUG=${DEBUG:-True}
-      - DJANGO_SETTINGS_MODULE=pulse.settings
-      - SECRET_KEY=${SECRET_KEY:-django-insecure-development-key}
-      - POSTGRES_DB=${POSTGRES_DB:-pulse}
-      - POSTGRES_USER=${POSTGRES_USER:-pulse}
-      - POSTGRES_PASSWORD=${POSTGRES_PASSWORD:-pulse}
-      - POSTGRES_HOST=db
-      - POSTGRES_PORT=5432
-      - REDIS_HOST=redis
-      - REDIS_PORT=6379
-      - REDIS_PASSWORD=${REDIS_PASSWORD:-redispass}
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,backend,0.0.0.0}
-      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-http://localhost:5173,http://localhost:3000,http://frontend:3000}
     volumes:
-      - ./backend:/app
+      # Development: mount code for hot reload
+      # Production: no volumes
+      - ${BACKEND_VOLUMES:-./backend:/app}
       - backend_static:/app/staticfiles
     ports:
-      - "8000:8000"
+      - "${BACKEND_PORT:-8000}:8000"
     depends_on:
       db:
         condition: service_healthy
-      redis:
-        condition: service_healthy
     networks:
       - couples-network
-    restart: unless-stopped
+    restart: ${RESTART_POLICY:-unless-stopped}
+    # Development: use runserver, Production: use gunicorn
+    command: >
+      ${BACKEND_COMMAND:-sh -c "python manage.py migrate && 
+      python manage.py createsuperuser --no-input 2>/dev/null || true &&
+      python manage.py runserver 0.0.0.0:8000"}
+    deploy:
+      resources:
+        limits:
+          cpus: "${BACKEND_CPUS_LIMIT:-2}"
+          memory: ${BACKEND_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: "${BACKEND_CPUS_RESERVE:-1}"
+          memory: ${BACKEND_MEMORY_RESERVE:-512M}
 
   # React Frontend
   frontend:
     build:
       context: ./Frontend
       dockerfile: Dockerfile
-      target: development
+      target: ${ENVIRONMENT:-development}
       args:
         - ENVIRONMENT=${ENVIRONMENT:-development}
-        - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
     container_name: couples-frontend
     environment:
       - NODE_ENV=${ENVIRONMENT:-development}
-      - VITE_API_URL=${VITE_API_URL:-http://backend:8000/api}
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
     volumes:
-      - ./Frontend:/app
-      - /app/node_modules
+      # Development: mount for hot reload
+      # Production: no volumes
+      - ${FRONTEND_VOLUMES:-./Frontend:/app:cached,/app/node_modules}
     ports:
-      - "5173:5173"
-    command: npm run dev -- --host 0.0.0.0
-    depends_on:
-      - backend
+      - "${FRONTEND_PORT:-5173}:5173"
+    command: ${FRONTEND_COMMAND:-npm run dev -- --host 0.0.0.0}
     networks:
       - couples-network
-    restart: unless-stopped
+    restart: ${RESTART_POLICY:-unless-stopped}
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRONTEND_CPUS_LIMIT:-1}"
+          memory: ${FRONTEND_MEMORY_LIMIT:-512M}
+        reservations:
+          cpus: "${FRONTEND_CPUS_RESERVE:-0.5}"
+          memory: ${FRONTEND_MEMORY_RESERVE:-256M}
 
-  # Nginx Reverse Proxy
-  nginx:
-    image: nginx:alpine
-    container_name: couples-nginx
+  # Optional: PgAdmin for database management (development only)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: couples-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
     ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./docker/nginx.conf:/etc/nginx/nginx.conf:ro
-      - ./docker/ssl:/etc/nginx/ssl:ro
-      - backend_static:/app/staticfiles:ro
+      - "5050:80"
     depends_on:
-      - backend
-      - frontend
+      - db
     networks:
       - couples-network
-    restart: unless-stopped
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    restart: ${RESTART_POLICY:-unless-stopped}
+    profiles:
+      # Only run in development
+      - ${ENVIRONMENT:-development}
+
+volumes:
+  postgres_data:
+  backend_static:
+  pgadmin_data:
 
 networks:
   couples-network:
     driver: bridge
-
-volumes:
-  postgres_data:
-  redis_data:
-  backend_static:
