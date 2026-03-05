@@ -2,8 +2,7 @@ import { BrowserRouter as Router, Routes, Route, Navigate } from 'react-router-d
 import { QueryClientProvider } from '@tanstack/react-query';
 import { AuthProvider } from './context/AuthContext';
 import { queryClient } from './services/queryClient';
-import { ProtectedRoute } from './components/ProtectedRoute';
-import { Navbar } from './components/Navbar';
+import { ProtectedLayout } from './components/ProtectedLayout';
 
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
@@ -17,7 +16,6 @@ export default function App() {
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <Router>
-          <Navbar />
           <div className="min-h-screen bg-gray-50">
             <Routes>
             {/* Public Routes */}
@@ -28,33 +26,33 @@ export default function App() {
             <Route
               path="/home"
               element={
-                <ProtectedRoute>
+                <ProtectedLayout>
                   <HomePage />
-                </ProtectedRoute>
+                </ProtectedLayout>
               }
             />
             <Route
               path="/wishlist"
               element={
-                <ProtectedRoute>
+                <ProtectedLayout>
                   <WishlistPage />
-                </ProtectedRoute>
+                </ProtectedLayout>
               }
             />
             <Route
               path="/planned-dates"
               element={
-                <ProtectedRoute>
+                <ProtectedLayout>
                   <PlannedDatesPage />
-                </ProtectedRoute>
+                </ProtectedLayout>
               }
             />
             <Route
               path="/dashboard"
               element={
-                <ProtectedRoute>
+                <ProtectedLayout>
                   <DashboardPage />
-                </ProtectedRoute>
+                </ProtectedLayout>
               }
             />
 
