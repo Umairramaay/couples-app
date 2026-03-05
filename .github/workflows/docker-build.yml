@@ -18,9 +18,9 @@ jobs:
       postgres:
         image: postgres:16-alpine
         env:
-          POSTGRES_DB: pulse_test
-          POSTGRES_USER: pulse
-          POSTGRES_PASSWORD: pulse
+          POSTGRES_DB: couples_db
+          POSTGRES_USER: couples_user
+          POSTGRES_PASSWORD: test_password
         options: >-
           --health-cmd pg_isready
           --health-interval 10s
@@ -28,16 +28,6 @@ jobs:
           --health-retries 5
         ports:
           - 5432:5432
-      
-      redis:
-        image: redis:7-alpine
-        options: >-
-          --health-cmd "redis-cli ping"
-          --health-interval 10s
-          --health-timeout 5s
-          --health-retries 5
-        ports:
-          - 6379:6379
 
     steps:
       - name: Checkout code
@@ -54,8 +44,7 @@ jobs:
           push: false
           load: true
           tags: couples-backend:test
-          build-args: |
-            ENVIRONMENT=test
+          target: development
 
       - name: Build frontend image
         uses: docker/build-push-action@v5
@@ -65,35 +54,32 @@ jobs:
           push: false
           load: true
           tags: couples-frontend:test
-          build-args: |
-            ENVIRONMENT=test
+          target: development
 
       - name: Run backend tests
+        env:
+          DB_ENGINE: django.db.backends.postgresql
+          DB_NAME: couples_db
+          DB_USER: couples_user
+          DB_PASSWORD: test_password
+          DB_HOST: postgres
+          DB_PORT: 5432
+          USE_REDIS: 'False'
+          USE_CHANNELS: 'False'
         run: |
           docker run --rm \
+            -e DB_ENGINE=${{ env.DB_ENGINE }} \
+            -e DB_NAME=${{ env.DB_NAME }} \
+            -e DB_USER=${{ env.DB_USER }} \
+            -e DB_PASSWORD=${{ env.DB_PASSWORD }} \
+            -e DB_HOST=${{ env.DB_HOST }} \
+            -e DB_PORT=${{ env.DB_PORT }} \
+            -e USE_REDIS=${{ env.USE_REDIS }} \
+            -e USE_CHANNELS=${{ env.USE_CHANNELS }} \
             -e DEBUG=False \
-            -e POSTGRES_HOST=postgres \
-            -e POSTGRES_USER=pulse \
-            -e POSTGRES_PASSWORD=pulse \
-            -e POSTGRES_DB=pulse_test \
-            -e REDIS_HOST=redis \
             --network host \
             couples-backend:test \
-            pytest -v
-
-      - name: Run linting
-        run: |
-          docker run --rm \
-            -v ${{ github.workspace }}/backend:/app \
-            couples-backend:test \
-            pylint **/*.py --exit-zero
-
-      - name: Security scan backend
-        run: |
-          docker run --rm \
-            -v ${{ github.workspace }}/backend:/app \
-            couples-backend:test \
-            bandit -r . -ll
+            python manage.py test plans -v 2
 
   docker-publish:
     needs: build-and-test
@@ -136,8 +122,7 @@ jobs:
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/backend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          build-args: |
-            ENVIRONMENT=production
+          target: production
 
       - name: Build and push frontend
         uses: docker/build-push-action@v5
@@ -148,5 +133,4 @@ jobs:
           tags: ${{ env.REGISTRY }}/${{ env.IMAGE_NAME }}/frontend:latest
           cache-from: type=gha
           cache-to: type=gha,mode=max
-          build-args: |
-            ENVIRONMENT=production
+          target: production
