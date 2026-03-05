@@ -96,9 +96,10 @@ services:
       - NODE_ENV=${ENVIRONMENT:-development}
       - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
     volumes:
-      # Development: mount for hot reload
-      # Production: no volumes
-      - ${FRONTEND_VOLUMES:-./Frontend:/app:cached,/app/node_modules}
+      # Development: mount source code for hot reload, but exclude node_modules
+      # Production: no code volumes (use built app in production)
+      - ./Frontend:/app:cached
+      - frontend_node_modules:/app/node_modules
     ports:
       - "${FRONTEND_PORT:-5173}:5173"
     command: ${FRONTEND_COMMAND:-npm run dev -- --host 0.0.0.0}
@@ -138,6 +139,7 @@ volumes:
   postgres_data:
   backend_static:
   pgadmin_data:
+  frontend_node_modules:
 
 networks:
   couples-network:

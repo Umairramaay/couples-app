@@ -37,7 +37,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         }
       } catch (error) {
         // If fetching user fails, clear tokens and stay logged out
-        console.error('Failed to restore session:', error);
         await authService.clearTokens();
       } finally {
         setIsLoading(false);
