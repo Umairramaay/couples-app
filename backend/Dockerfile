@@ -1,5 +1,5 @@
-# Multi-stage build for Django backend
-# Stage 1: Development/Testing
+# Multi-stage build for Django backend - MVP Simplified
+# Stage 1: Development
 FROM python:3.11-slim as development
 
 WORKDIR /app
@@ -27,8 +27,9 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health/ || exit 1
 
-# Default command for development
-CMD ["daphne", "-b", "0.0.0.0", "-p", "8000", "pulse.asgi:application"]
+# Default command for development (using Django runserver)
+CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+
 
 # Stage 2: Production
 FROM python:3.11-slim as production
@@ -52,8 +53,12 @@ COPY requirements.txt .
 RUN pip install --upgrade pip && \
     pip install -r requirements.txt
 
-# Copy application code
+# Copy application code and entrypoint
 COPY --chown=appuser:appuser . .
+COPY --chown=appuser:appuser docker/entrypoint.sh /app/
+
+# Make entrypoint executable
+RUN chmod +x /app/entrypoint.sh
 
 # Switch to non-root user
 USER appuser
@@ -65,6 +70,6 @@ EXPOSE 8000
 HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
     CMD curl -f http://localhost:8000/health/ || exit 1
 
-# Default command for production (no entrypoint script)
-# Migrations are run via docker-compose command override
+# Use entrypoint for superuser creation and migrations
+ENTRYPOINT ["/app/entrypoint.sh"]
 CMD ["gunicorn", "pulse.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4"]
