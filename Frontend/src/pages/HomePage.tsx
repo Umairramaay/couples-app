@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useAuthContext } from '../context/AuthContext';
+import { useToast } from '../context/ToastContext';
 import {
   useCurrentCouple,
   usePendingInvites,
@@ -10,11 +11,23 @@ import {
   useRequestUnlink,
   useCancelUnlink,
 } from '../hooks/useCouple';
+import {
+  GlassmorphicCard,
+  Button,
+  Input,
+  Badge,
+  Modal,
+  SectionHeader,
+  StatusIndicator,
+  LoadingSpinner,
+} from '../components/shared-components';
+import { componentStyles } from '../styles/tailwind-utils';
 import type { InviteRequest } from '../types/auth';
 
 export default function HomePage() {
   const navigate = useNavigate();
-  const { user, logout } = useAuthContext();
+  const { user } = useAuthContext();
+  const { addToast } = useToast();
   const [showInviteModal, setShowInviteModal] = useState(false);
   const [showPendingModal, setShowPendingModal] = useState(false);
   const [inviteInput, setInviteInput] = useState('');
@@ -35,7 +48,7 @@ export default function HomePage() {
 
   const handleInvite = () => {
     if (!inviteInput.trim()) {
-      alert('Please enter an email or username');
+      addToast('Please enter an email or username', 'warning');
       return;
     }
 
@@ -50,12 +63,12 @@ export default function HomePage() {
       onSuccess: () => {
         setShowInviteModal(false);
         setInviteInput('');
-        alert('Invite sent successfully!');
+        addToast('Invite sent successfully!', 'success');
       },
       onError: (err: any) => {
         const errorMsg =
           err?.response?.data?.detail || err?.response?.data?.[Object.keys(err.response.data)[0]] || 'Failed to send invite';
-        alert(errorMsg);
+        addToast(errorMsg, 'error');
       },
     });
   };
@@ -81,306 +94,351 @@ export default function HomePage() {
   };
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-gray-900 to-black">
-      {/* Header */}
-      <header className="bg-gray-800 shadow">
-        <div className="max-w-7xl mx-auto px-4 py-6 flex justify-between items-center">
-          <div>
-            <h1 className="text-3xl font-bold text-white">Home</h1>
-            <p className="text-gray-400 mt-1">Welcome, {user?.username}!</p>
-          </div>
-          <button
-            onClick={logout}
-            className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded font-medium transition"
-          >
-            Logout
-          </button>
-        </div>
-      </header>
+    <div className={componentStyles.pageWrapper}>
+      {/* Animated Background Orbs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
+      </div>
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
-        {/* Quick Navigation */}
-        <div className="grid grid-cols-2 gap-4 mb-8">
+      <SectionHeader
+        title="Welcome Back"
+        subtitle={`Ready to plan something special, ${user?.username}?`}
+      />
+
+      <div className={componentStyles.mainContainer}>
+        {/* Quick Navigation Grid */}
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mb-8">
           <button
             onClick={() => navigate('/wishlist')}
-            className="bg-blue-700 hover:bg-blue-600 text-white px-6 py-4 rounded-lg font-semibold transition text-center"
+            className="text-left"
           >
-            💝 Wishlist
+            <GlassmorphicCard
+              hover
+              className="p-6 cursor-pointer group h-full"
+            >
+              <div className="text-5xl mb-4 group-hover:scale-110 transition">💝</div>
+              <h3 className="text-2xl font-bold text-white mb-2">Shared Wishlist</h3>
+              <p className="text-gray-300 mb-4">Create and share gift ideas</p>
+              <div className="text-pink-400 text-sm font-semibold">Explore →</div>
+            </GlassmorphicCard>
           </button>
+
           <button
             onClick={() => navigate('/planned-dates')}
-            className="bg-pink-700 hover:bg-pink-600 text-white px-6 py-4 rounded-lg font-semibold transition text-center"
+            className="text-left"
           >
-            📅 Planned Dates
+            <GlassmorphicCard
+              hover
+              className="p-6 cursor-pointer group h-full"
+            >
+              <div className="text-5xl mb-4 group-hover:scale-110 transition">📅</div>
+              <h3 className="text-2xl font-bold text-white mb-2">Planned Dates</h3>
+              <p className="text-gray-300 mb-4">Plan your next adventure</p>
+              <div className="text-purple-400 text-sm font-semibold">Explore →</div>
+            </GlassmorphicCard>
           </button>
         </div>
 
         {/* Loading State */}
         {loadingCouple && loadingPending && (
-          <div className="text-center py-12">
-            <p className="text-gray-400">Loading couple information...</p>
-          </div>
+          <GlassmorphicCard className="p-12 text-center">
+            <LoadingSpinner className="mx-auto mb-4" />
+            <p className="text-gray-300">Loading couple information...</p>
+          </GlassmorphicCard>
         )}
 
         {/* Solo User - No Couple */}
         {isSolo && (
-          <div className="bg-gray-800 rounded-lg shadow-lg p-8 mb-8">
+          <GlassmorphicCard className="p-8 mb-8">
             <div className="text-center">
-              <h2 className="text-2xl font-bold text-white mb-2">You're Currently Solo</h2>
-              <p className="text-gray-400 mb-6">Link with your partner to unlock shared features</p>
-              <button
-                onClick={() => setShowInviteModal(true)}
-                className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition"
-              >
-                Invite Partner
-              </button>
+              <div className="text-6xl mb-4">💑</div>
+              <h2 className="text-3xl font-bold text-white mb-3">Ready to Get Connected?</h2>
+              <p className="text-gray-300 mb-8 text-lg">
+                Invite your partner to unlock shared wishlist and date planning
+              </p>
+              <Button onClick={() => setShowInviteModal(true)}>
+                Send Invite to Partner
+              </Button>
             </div>
-          </div>
+          </GlassmorphicCard>
         )}
 
         {/* Pending Couple Status */}
-        {couple && couple.status === 'pending' && (
-          <div className="bg-yellow-900 border border-yellow-700 rounded-lg shadow-lg p-8 mb-8">
-            <div className="flex items-center justify-between">
-              <div>
-                <h2 className="text-2xl font-bold text-yellow-100 mb-2">Invite Pending</h2>
-                <p className="text-yellow-200 mb-2">
-                  Waiting for {couple.user_b?.username || couple.user_a?.username} to accept
-                </p>
-                <p className="text-sm text-yellow-300">Expires: {getTimeRemaining(couple.expires_at || '')}</p>
+        {couple && couple.status === 'pending' && couple.invited_by?.id === user?.id && (
+          <GlassmorphicCard className="p-8 mb-8 border-yellow-500/30">
+            <div className="flex items-center justify-between mb-4">
+              <div className="flex items-center gap-4">
+                <div className="text-5xl">⏳</div>
+                <div>
+                  <h2 className="text-3xl font-bold text-white mb-2">Invite Pending</h2>
+                  <p className="text-gray-300 mb-1">
+                    Waiting for <span className="font-semibold text-pink-400">
+                      {couple.user_b?.username || couple.user_a?.username}
+                    </span> to accept
+                  </p>
+                  <p className="text-sm text-yellow-300">
+                    Expires: <span className="font-semibold">{getTimeRemaining(couple.expires_at || '')}</span>
+                  </p>
+                </div>
               </div>
-              <button
-                onClick={() => declineInvite(undefined, { onSuccess: () => alert('Invite cancelled') })}
-                disabled={declinePending}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={declinePending}
+                onClick={() => declineInvite(undefined, { onSuccess: () => addToast('Invite cancelled', 'info') })}
               >
-                {declinePending ? 'Cancelling...' : 'Cancel Invite'}
-              </button>
+                Cancel Invite
+              </Button>
             </div>
-          </div>
+          </GlassmorphicCard>
         )}
 
         {/* Active Couple Status */}
         {couple && couple.status === 'active' && (
-          <div className="bg-linear-to-r from-pink-900 to-purple-900 rounded-lg shadow-lg p-8 mb-8">
-            <div className="flex items-center justify-between">
+          <GlassmorphicCard className="p-8 mb-8 border-pink-500/30">
+            <div className="flex items-center justify-between mb-6">
               <div>
-                <h2 className="text-2xl font-bold text-white mb-2">💑 You & {couple.user_b?.username}</h2>
-                <p className="text-gray-200 mb-1">Status: <span className="text-green-400 font-semibold">Active ✅</span></p>
-                <p className="text-sm text-gray-300">Linked since: {formatDate(couple.created_at)}</p>
-                <div className="mt-4">
-                  <p className="text-sm text-gray-300 mb-3">Shared Features:</p>
-                  <div className="flex gap-2">
-                    <button
-                      onClick={() => navigate('/wishlist')}
-                      className="px-3 py-1 bg-blue-600 hover:bg-blue-700 text-white text-sm rounded font-medium transition"
-                    >
-                      💝 Shared Wishlist
-                    </button>
-                    <button
-                      onClick={() => navigate('/planned-dates')}
-                      className="px-3 py-1 bg-pink-600 hover:bg-pink-700 text-white text-sm rounded font-medium transition"
-                    >
-                      📅 Plan Dates
-                    </button>
-                  </div>
+                <h2 className="text-4xl font-bold text-white mb-1">
+                  💑 You & <span className="bg-linear-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent">
+                    {couple.user_b?.username}
+                  </span>
+                </h2>
+                <div className="flex items-center gap-3 mt-3">
+                  <StatusIndicator status="active" label="Connected" />
+                  <span className="text-gray-400 text-sm">
+                    Linked since {formatDate(couple.created_at)}
+                  </span>
                 </div>
               </div>
-              <button
-                onClick={() => requestUnlink(undefined, { onSuccess: () => alert('Unlink request sent. Waiting for partner confirmation...') })}
-                disabled={unlinkPending}
-                className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+              <Button
+                variant="danger"
+                size="sm"
+                isLoading={unlinkPending}
+                onClick={() => requestUnlink(undefined, { onSuccess: () => addToast('Unlink request sent. Waiting for partner confirmation...', 'info') })}
               >
-                {unlinkPending ? 'Processing...' : 'Unlink'}
-              </button>
+                Unlink
+              </Button>
             </div>
-          </div>
+
+            <div className="mt-6 pt-6 border-t border-purple-500/20">
+              <p className="text-sm text-gray-300 mb-4 font-semibold">Shared Features:</p>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/wishlist')}
+                >
+                  💝 Shared Wishlist
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  onClick={() => navigate('/planned-dates')}
+                >
+                  📅 Plan Dates
+                </Button>
+              </div>
+            </div>
+          </GlassmorphicCard>
         )}
 
         {/* Unlink Pending Status */}
         {couple && couple.status === 'unlink_pending' && couple.user_b && (
-          <div className="bg-orange-900 border border-orange-700 rounded-lg shadow-lg p-8 mb-8">
+          <GlassmorphicCard className="p-8 mb-8 border-orange-500/30">
             <div className="flex items-center justify-between">
               <div>
-                <h2 className="text-2xl font-bold text-orange-100 mb-2">Unlink Requested</h2>
+                <h2 className="text-3xl font-bold text-orange-100 mb-2">Unlink in Progress</h2>
                 <p className="text-orange-200 mb-2">
                   {couple.unlink_requested_by_a_at && couple.unlink_requested_by_b_at
-                    ? 'Both partners have confirmed. Unlinking...'
+                    ? '✅ Both partners confirmed. Unlinking...'
                     : couple.unlink_requested_by_a_at && !couple.unlink_requested_by_b_at
                     ? user?.id === couple.user_a.id
                       ? 'You requested to unlink. Waiting for your partner to confirm...'
-                      : 'Your partner requested to unlink. Confirm to complete the unlink.'
+                      : 'Your partner requested to unlink. Confirm to complete.'
                     : user?.id === couple.user_b.id
                     ? 'You requested to unlink. Waiting for your partner to confirm...'
-                    : 'Your partner requested to unlink. Confirm to complete the unlink.'}
+                    : 'Your partner requested to unlink. Confirm to complete.'}
                 </p>
               </div>
               {user?.id === couple.user_a.id
                 ? couple.unlink_requested_by_a_at && !couple.unlink_requested_by_b_at
                   ? (
-                    <button
-                      onClick={() => cancelUnlink(undefined, { onSuccess: () => alert('Unlink request cancelled. You\'re still a couple!') })}
-                      disabled={cancelUnlinkPending}
-                      className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={cancelUnlinkPending}
+                      onClick={() => cancelUnlink(undefined, { onSuccess: () => addToast('Unlink request cancelled. You\'re still a couple!', 'info') })}
                     >
-                      {cancelUnlinkPending ? 'Processing...' : 'Cancel Unlink'}
-                    </button>
+                      Cancel Unlink
+                    </Button>
                   )
                   : (
-                    <button
-                      onClick={() => requestUnlink(undefined, { onSuccess: () => alert('Unlink confirmed. Couple dissolved.') })}
-                      disabled={unlinkPending}
-                      className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      isLoading={unlinkPending}
+                      onClick={() => requestUnlink(undefined, { onSuccess: () => addToast('Unlink confirmed. Couple dissolved.', 'success') })}
                     >
-                      {unlinkPending ? 'Processing...' : 'Confirm Unlink'}
-                    </button>
+                      Confirm Unlink
+                    </Button>
                   )
                 : couple.unlink_requested_by_b_at && !couple.unlink_requested_by_a_at
                 ? (
-                  <button
-                    onClick={() => cancelUnlink(undefined, { onSuccess: () => alert('Unlink request cancelled. You\'re still a couple!') })}
-                    disabled={cancelUnlinkPending}
-                    className="px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    isLoading={cancelUnlinkPending}
+                    onClick={() => cancelUnlink(undefined, { onSuccess: () => addToast('Unlink request cancelled. You\'re still a couple!', 'info') })}
                   >
-                    {cancelUnlinkPending ? 'Processing...' : 'Cancel Unlink'}
-                  </button>
+                    Cancel Unlink
+                  </Button>
                 )
                 : (
-                  <button
-                    onClick={() => requestUnlink(undefined, { onSuccess: () => alert('Unlink confirmed. Couple dissolved.') })}
-                    disabled={unlinkPending}
-                    className="px-4 py-2 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                  <Button
+                    variant="danger"
+                    size="sm"
+                    isLoading={unlinkPending}
+                    onClick={() => requestUnlink(undefined, { onSuccess: () => addToast('Unlink confirmed. Couple dissolved.', 'success') })}
                   >
-                    {unlinkPending ? 'Processing...' : 'Confirm Unlink'}
-                  </button>
+                    Confirm Unlink
+                  </Button>
                 )}
             </div>
-          </div>
+          </GlassmorphicCard>
         )}
 
         {/* Pending Invites Section */}
         {hasPendingInvites && (
-          <div className="bg-gray-800 rounded-lg shadow-lg p-8">
-            <div className="flex justify-between items-center mb-6">
-              <h3 className="text-xl font-bold text-white">Pending Invites ({pendingData?.count || 0})</h3>
-              {!showPendingModal && (
-                <button
-                  onClick={() => setShowPendingModal(!showPendingModal)}
-                  className="text-blue-400 hover:text-blue-300 font-semibold"
-                >
-                  {showPendingModal ? 'Hide' : 'Show'}
-                </button>
-              )}
+          <GlassmorphicCard className="p-8">
+            <div className="flex justify-between items-center mb-6 pb-4 border-b border-purple-500/20">
+              <h3 className="text-2xl font-bold text-white">
+                Pending Invites <Badge variant="info">{pendingData?.count || 0}</Badge>
+              </h3>
+              <button
+                onClick={() => setShowPendingModal(!showPendingModal)}
+                className="text-purple-300 hover:text-purple-200 font-semibold transition"
+              >
+                {showPendingModal ? '✕ Hide' : '▼ Show'}
+              </button>
             </div>
 
             {showPendingModal && (
-              <div className="space-y-4">
+              <div className="space-y-3">
                 {pendingInvites.map((invite) => (
-                  <div key={invite.id} className="bg-gray-700 rounded p-4 border border-gray-600">
-                    <div className="flex items-center justify-between">
-                      <div>
-                        <p className="text-white font-semibold">{invite.from_user.username}</p>
+                  <div key={invite.id} className="bg-slate-700/30 rounded-lg p-4 border border-purple-500/20 hover:border-pink-500/30 transition">
+                    <div className="flex items-center justify-between gap-4">
+                      <div className="flex-1">
+                        <p className="text-white font-semibold text-lg">{invite.from_user.username}</p>
                         <p className="text-gray-400 text-sm">{invite.from_user.email}</p>
-                        <p className="text-gray-500 text-xs mt-1">
-                          Sent {new Date(invite.created_at).toLocaleDateString()} • Expires: {getTimeRemaining(invite.expires_at)}
+                        <p className="text-gray-500 text-xs mt-2">
+                          Sent {new Date(invite.created_at).toLocaleDateString()} • 
+                          <span className="text-yellow-400 ml-1">
+                            {getTimeRemaining(invite.expires_at)}
+                          </span>
                         </p>
                       </div>
                       <div className="flex gap-2">
-                        <button
-                          onClick={() => acceptInvite(undefined, { onSuccess: () => alert('Invite accepted!') })}
-                          disabled={acceptPending}
-                          className="px-3 py-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white text-sm rounded font-medium transition"
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isLoading={acceptPending}
+                          onClick={() => acceptInvite(undefined, { onSuccess: () => addToast('Invite accepted! 💕', 'success') })}
                         >
-                          {acceptPending ? 'Accepting...' : 'Accept'}
-                        </button>
-                        <button
-                          onClick={() => declineInvite(undefined, { onSuccess: () => alert('Invite declined') })}
-                          disabled={declinePending}
-                          className="px-3 py-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white text-sm rounded font-medium transition"
+                          Accept
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={declinePending}
+                          onClick={() => declineInvite(undefined, { onSuccess: () => addToast('Invite declined', 'info') })}
                         >
-                          {declinePending ? 'Declining...' : 'Decline'}
-                        </button>
+                          Decline
+                        </Button>
                       </div>
                     </div>
                   </div>
                 ))}
               </div>
             )}
-          </div>
+          </GlassmorphicCard>
         )}
-      </main>
+      </div>
 
       {/* Invite Modal */}
-      {showInviteModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-8">
-            <h2 className="text-2xl font-bold text-white mb-6">Invite Your Partner</h2>
-
-            {/* Tabs */}
-            <div className="flex gap-2 mb-6">
-              <button
-                onClick={() => setInviteType('email')}
-                className={`flex-1 py-2 rounded font-medium transition ${
-                  inviteType === 'email'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                }`}
-              >
-                By Email
-              </button>
-              <button
-                onClick={() => setInviteType('username')}
-                className={`flex-1 py-2 rounded font-medium transition ${
-                  inviteType === 'username'
-                    ? 'bg-blue-600 text-white'
-                    : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
-                }`}
-              >
-                By Username
-              </button>
-            </div>
-
-            {/* Input */}
-            <input
-              type="text"
-              placeholder={inviteType === 'email' ? 'partner@example.com' : 'partner_username'}
-              value={inviteInput}
-              onChange={(e) => setInviteInput(e.target.value)}
-              className="w-full px-4 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:border-blue-500 focus:outline-none mb-6"
-            />
-
-            {/* Error */}
-            {inviteError && (
-              <p className="text-red-400 text-sm mb-4">
-                {(inviteError as any)?.response?.data?.detail ||
-                  (inviteError as any)?.response?.data?.partner_email ||
-                  (inviteError as any)?.response?.data?.partner_username ||
-                  'Failed to send invite'}
-              </p>
-            )}
-
-            {/* Buttons */}
-            <div className="flex gap-3">
-              <button
-                onClick={() => {
-                  setShowInviteModal(false);
-                  setInviteInput('');
-                }}
-                className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-medium transition"
-              >
-                Cancel
-              </button>
-              <button
-                onClick={handleInvite}
-                disabled={invitePending || !inviteInput.trim()}
-                className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded font-medium transition"
-              >
-                {invitePending ? 'Sending...' : 'Send Invite'}
-              </button>
-            </div>
+      <Modal
+        isOpen={showInviteModal}
+        onClose={() => {
+          setShowInviteModal(false);
+          setInviteInput('');
+        }}
+        title="Invite Your Partner"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowInviteModal(false);
+                setInviteInput('');
+              }}
+            >
+              Cancel
+            </Button>
+            <Button
+              isLoading={invitePending}
+              disabled={!inviteInput.trim()}
+              onClick={handleInvite}
+            >
+              Send Invite
+            </Button>
           </div>
+        }
+      >
+        {/* Tabs */}
+        <div className="flex gap-2 mb-6">
+          <button
+            onClick={() => setInviteType('email')}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+              inviteType === 'email'
+                ? 'bg-linear-to-r from-pink-500 to-purple-600 text-white'
+                : 'bg-slate-700/50 text-gray-300 hover:bg-slate-600/50'
+            }`}
+          >
+            📧 By Email
+          </button>
+          <button
+            onClick={() => setInviteType('username')}
+            className={`flex-1 py-2 px-4 rounded-lg font-medium transition ${
+              inviteType === 'username'
+                ? 'bg-linear-to-r from-pink-500 to-purple-600 text-white'
+                : 'bg-slate-700/50 text-gray-300 hover:bg-slate-600/50'
+            }`}
+          >
+            👤 By Username
+          </button>
         </div>
-      )}
+
+        {/* Input */}
+        <Input
+          type="text"
+          placeholder={inviteType === 'email' ? 'partner@example.com' : 'partner_username'}
+          value={inviteInput}
+          onChange={(e) => setInviteInput(e.target.value)}
+        />
+
+        {/* Error */}
+        {inviteError && (
+          <div className="mt-4 p-3 bg-red-500/20 border border-red-500/50 rounded-lg">
+            <p className="text-red-300 text-sm font-medium">
+              {(inviteError as any)?.response?.data?.detail ||
+                (inviteError as any)?.response?.data?.partner_email ||
+                (inviteError as any)?.response?.data?.partner_username ||
+                'Failed to send invite'}
+            </p>
+          </div>
+        )}
+      </Modal>
     </div>
   );
 }

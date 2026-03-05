@@ -10,9 +10,21 @@ import {
 import { useCurrentCouple } from '../hooks/useCouple';
 import { useCurrentUser } from '../hooks/useAuth';
 import { usePersonalWishlist, useCoupleWishlist } from '../hooks/usePlan';
+import { useToast } from '../context/ToastContext';
+import {
+  GlassmorphicCard,
+  Button,
+  Input,
+  Modal,
+  SectionHeader,
+  EmptyState,
+  LoadingSpinner,
+} from '../components/shared-components';
+import { componentStyles } from '../styles/tailwind-utils';
 import type { CreatePlannedDateRequest, UpdatePlannedDateRequest } from '../types/auth';
 
 export default function PlannedDatesPage() {
+  const { addToast } = useToast();
   const [activeTab, setActiveTab] = useState<'personal' | 'couple'>('personal');
   const [showModal, setShowModal] = useState(false);
   const [formData, setFormData] = useState({
@@ -40,7 +52,7 @@ export default function PlannedDatesPage() {
 
   const handleCreateDate = () => {
     if (!formData.scheduled_at) {
-      alert('Please select a date and time');
+      addToast('Please select a date and time', 'warning');
       return;
     }
 
@@ -65,14 +77,14 @@ export default function PlannedDatesPage() {
       onSuccess: () => {
         setShowModal(false);
         setFormData({ wishlist_item_id: '', scheduled_at: '', location: '', note: '' });
-        alert('Planned date created!');
+        addToast('Planned date created!', 'success');
       },
       onError: (err: any) => {
         const errorMsg =
           err?.response?.data?.detail ||
           err?.response?.data?.non_field_errors?.[0] ||
           'Failed to create date';
-        alert(errorMsg);
+        addToast(errorMsg, 'error');
       },
     });
   };
@@ -83,10 +95,10 @@ export default function PlannedDatesPage() {
       { id: dateId, data: request },
       {
         onSuccess: () => {
-          alert(`Date marked as ${status}!`);
+          addToast(`Date marked as ${status}!`, 'success');
         },
         onError: () => {
-          alert('Failed to update date');
+          addToast('Failed to update date', 'error');
         },
       }
     );
@@ -96,10 +108,10 @@ export default function PlannedDatesPage() {
     if (confirm('Delete this planned date?')) {
       deleteDate(dateId, {
         onSuccess: () => {
-          alert('Date deleted!');
+          addToast('Date deleted!', 'success');
         },
         onError: () => {
-          alert('Failed to delete date');
+          addToast('Failed to delete date', 'error');
         },
       });
     }
@@ -123,89 +135,128 @@ export default function PlannedDatesPage() {
   const wishlistItems =
     activeTab === 'personal' ? personalWishlist?.results || [] : coupleWishlist?.results || [];
 
-  return (
-    <div className="min-h-screen bg-linear-to-br from-gray-900 to-black">
-      <header className="bg-gray-800 shadow">
-        <div className="max-w-7xl mx-auto px-4 py-6">
-          <h1 className="text-3xl font-bold text-white">📅 Planned Dates</h1>
-        </div>
-      </header>
+  const statusColors = {
+    planned: 'bg-blue-500/20 border-blue-500/50 text-blue-300',
+    completed: 'bg-green-500/20 border-green-500/50 text-green-300',
+    canceled: 'bg-red-500/20 border-red-500/50 text-red-300',
+  };
 
-      <main className="max-w-7xl mx-auto px-4 py-8">
+  return (
+    <div className={componentStyles.pageWrapper}>
+      {/* Animated Background Orbs */}
+      <div className="fixed inset-0 overflow-hidden pointer-events-none">
+        <div className="absolute -top-40 -right-40 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse" />
+        <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
+      </div>
+
+      <SectionHeader
+        title="Planned Dates"
+        subtitle="Plan your next adventure together"
+      />
+
+      <div className={componentStyles.mainContainer}>
         {/* Error Messages - only show if not a 404 */}
         {currentError && (currentError as any)?.response?.status !== 404 && (
-          <div className="bg-red-900 text-red-200 p-4 rounded-lg mb-6 border border-red-700">
-            <p>Error loading current date: {(currentError as any)?.message || 'Unknown error'}</p>
-          </div>
+          <GlassmorphicCard className="p-4 mb-6 border-red-500/30">
+            <p className="text-red-300 text-sm">
+              Error loading current date: {(currentError as any)?.message || 'Unknown error'}
+            </p>
+          </GlassmorphicCard>
         )}
         {personalError && activeTab === 'personal' && (personalError as any)?.response?.status !== 404 && (
-          <div className="bg-red-900 text-red-200 p-4 rounded-lg mb-6 border border-red-700">
-            <p>Error loading personal dates: {(personalError as any)?.message || 'Unknown error'}</p>
-          </div>
+          <GlassmorphicCard className="p-4 mb-6 border-red-500/30">
+            <p className="text-red-300 text-sm">
+              Error loading personal dates: {(personalError as any)?.message || 'Unknown error'}
+            </p>
+          </GlassmorphicCard>
         )}
         {coupleError && activeTab === 'couple' && (coupleError as any)?.response?.status !== 404 && (
-          <div className="bg-red-900 text-red-200 p-4 rounded-lg mb-6 border border-red-700">
-            <p>Error loading couple dates: {(coupleError as any)?.message || 'Unknown error'}</p>
-          </div>
+          <GlassmorphicCard className="p-4 mb-6 border-red-500/30">
+            <p className="text-red-300 text-sm">
+              Error loading couple dates: {(coupleError as any)?.message || 'Unknown error'}
+            </p>
+          </GlassmorphicCard>
         )}
 
-        {/* Current "Next Date" Section */}
+        {/* Current "Next Date" Hero Section */}
         {loadingCurrent ? (
-          <div className="text-center py-12">
-            <p className="text-gray-400">Loading current date...</p>
-          </div>
+          <GlassmorphicCard className="p-12 text-center mb-8">
+            <LoadingSpinner className="mx-auto mb-4" />
+            <p className="text-gray-300">Loading your next date...</p>
+          </GlassmorphicCard>
         ) : currentDate ? (
-          <div className="bg-linear-to-r from-pink-900 to-purple-900 rounded-lg shadow-lg p-8 mb-8">
-            <h2 className="text-2xl font-bold text-white mb-4">🗓️ Your Next Date</h2>
-            <div className="space-y-2">
-              {currentDate.wishlist_item && (
-                <p className="text-lg text-white font-semibold">{currentDate.wishlist_item.title}</p>
-              )}
-              <p className="text-gray-200">
-                📅 {formatDateTime(currentDate.scheduled_at)}
+          <GlassmorphicCard className="p-8 mb-8 border-pink-500/30">
+            <div className="flex items-start justify-between mb-6">
+              <div className="flex-1">
+                <h2 className="text-4xl font-bold bg-linear-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-4">
+                  🌟 Your Next Date
+                </h2>
+                {currentDate.wishlist_item && (
+                  <h3 className="text-2xl font-bold text-white mb-4">
+                    {currentDate.wishlist_item.title}
+                  </h3>
+                )}
+              </div>
+            </div>
+
+            <div className="space-y-3 mb-6 p-4 bg-slate-700/30 rounded-lg border border-purple-500/20">
+              <p className="text-lg text-gray-200 flex items-center gap-3">
+                <span className="text-2xl">📅</span>
+                <span className="font-semibold">{formatDateTime(currentDate.scheduled_at)}</span>
               </p>
               {currentDate.location && (
-                <p className="text-gray-200">📍 {currentDate.location}</p>
+                <p className="text-lg text-gray-200 flex items-center gap-3">
+                  <span className="text-2xl">📍</span>
+                  <span>{currentDate.location}</span>
+                </p>
               )}
-              {currentDate.note && <p className="text-gray-300">📝 {currentDate.note}</p>}
+              {currentDate.note && (
+                <p className="text-lg text-gray-300 flex items-start gap-3 pt-2 border-t border-purple-500/20">
+                  <span className="text-2xl mt-1">📝</span>
+                  <span>{currentDate.note}</span>
+                </p>
+              )}
             </div>
-            <div className="flex gap-3 mt-6">
-              <button
+
+            <div className="flex gap-3">
+              <Button
+                variant="secondary"
                 onClick={() => handleUpdateStatus(currentDate.id, 'completed')}
-                disabled={updatingDate}
-                className="px-4 py-2 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                isLoading={updatingDate}
               >
                 ✓ Mark Completed
-              </button>
-              <button
+              </Button>
+              <Button
+                variant="outline"
                 onClick={() => handleUpdateStatus(currentDate.id, 'canceled')}
-                disabled={updatingDate}
-                className="px-4 py-2 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-600 text-white rounded font-medium transition"
+                isLoading={updatingDate}
               >
-                ✗ Cancel
-              </button>
+                ✗ Cancel Date
+              </Button>
             </div>
-          </div>
+          </GlassmorphicCard>
         ) : (
-          <div className="bg-gray-800 rounded-lg shadow-lg p-8 mb-8 text-center">
-            <p className="text-gray-400 mb-4">No date planned yet</p>
-            <button
-              onClick={() => setShowModal(true)}
-              className="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded font-medium transition"
-            >
-              + Plan Your First Date
-            </button>
-          </div>
+          <EmptyState
+            icon="📅"
+            title="No Date Planned Yet"
+            description="Start planning your next special moment together!"
+            action={
+              <Button onClick={() => setShowModal(true)}>
+                Plan Your First Date
+              </Button>
+            }
+          />
         )}
 
-        {/* Tabs */}
-        <div className="flex gap-4 mb-8">
+        {/* Tab Navigation */}
+        <div className="flex gap-3 mb-8 flex-wrap items-center">
           <button
             onClick={() => setActiveTab('personal')}
-            className={`px-6 py-3 rounded-lg font-semibold transition ${
+            className={`px-6 py-3 rounded-xl font-semibold transition ${
               activeTab === 'personal'
-                ? 'bg-blue-600 text-white'
-                : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                ? 'bg-linear-to-r from-pink-500 to-purple-600 text-white shadow-lg'
+                : 'bg-slate-800/40 backdrop-blur border border-purple-500/30 text-gray-300 hover:border-pink-500/30'
             }`}
           >
             📌 Personal
@@ -213,180 +264,204 @@ export default function PlannedDatesPage() {
           {hasCouple && (
             <button
               onClick={() => setActiveTab('couple')}
-              className={`px-6 py-3 rounded-lg font-semibold transition ${
+              className={`px-6 py-3 rounded-xl font-semibold transition ${
                 activeTab === 'couple'
-                  ? 'bg-pink-600 text-white'
-                  : 'bg-gray-700 text-gray-300 hover:bg-gray-600'
+                  ? 'bg-linear-to-r from-pink-500 to-purple-600 text-white shadow-lg'
+                  : 'bg-slate-800/40 backdrop-blur border border-purple-500/30 text-gray-300 hover:border-pink-500/30'
               }`}
             >
               ❤️ Couple
             </button>
           )}
+          <Button
+            variant="secondary"
+            size="sm"
+            onClick={() => setShowModal(true)}
+            className="ml-auto"
+          >
+            ➕ Plan Date
+          </Button>
         </div>
 
         {/* Loading State */}
         {isLoading && (
-          <div className="text-center py-12">
-            <p className="text-gray-400">Loading dates...</p>
-          </div>
+          <GlassmorphicCard className="p-12 text-center">
+            <LoadingSpinner className="mx-auto mb-4" />
+            <p className="text-gray-300">Loading dates...</p>
+          </GlassmorphicCard>
         )}
 
-        {/* Dates List */}
+        {/* Empty State */}
+        {!isLoading && currentDates.length === 0 && (
+          <EmptyState
+            icon="📍"
+            title={activeTab === 'personal' ? 'No Personal Dates Yet' : 'No Couple Dates Yet'}
+            description="Plan something special and see it appear here"
+            action={
+              <Button onClick={() => setShowModal(true)}>
+                Create Your First Date
+              </Button>
+            }
+          />
+        )}
+
+        {/* Dates Timeline */}
         {!isLoading && currentDates.length > 0 && (
-          <div className="grid gap-4">
-            {currentDates.map((date) => (
-              <div key={date.id} className="bg-gray-800 rounded-lg p-6 border border-gray-700">
-                <div className="flex justify-between items-start mb-3">
-                  <div>
+          <div className="space-y-4">
+            {currentDates.map((date, idx) => (
+              <GlassmorphicCard
+                key={date.id}
+                className="p-6 relative overflow-hidden group"
+              >
+                {/* Timeline indicator */}
+                {idx !== currentDates.length - 1 && (
+                  <div className="absolute -bottom-4 left-1/2 w-px h-4 bg-linear-to-b from-purple-500/50 to-transparent" />
+                )}
+
+                <div className="flex items-start justify-between gap-4 mb-4">
+                  <div className="flex-1">
                     {date.wishlist_item && (
-                      <h3 className="text-lg font-bold text-white">{date.wishlist_item.title}</h3>
+                      <h3 className="text-xl font-bold text-white group-hover:text-pink-300 transition mb-2">
+                        {date.wishlist_item.title}
+                      </h3>
                     )}
-                    <p className="text-gray-300 text-sm">
-                      📅 {formatDateTime(date.scheduled_at)}
-                    </p>
-                    {date.location && (
-                      <p className="text-gray-400 text-sm">📍 {date.location}</p>
-                    )}
-                    {date.note && <p className="text-gray-400 text-sm">📝 {date.note}</p>}
+                    <div className="space-y-2 text-gray-300">
+                      <p className="flex items-center gap-2">
+                        <span>📅</span> {formatDateTime(date.scheduled_at)}
+                      </p>
+                      {date.location && (
+                        <p className="flex items-center gap-2">
+                          <span>📍</span> {date.location}
+                        </p>
+                      )}
+                      {date.note && (
+                        <p className="flex items-start gap-2 text-sm">
+                          <span>📝</span> <span>{date.note}</span>
+                        </p>
+                      )}
+                    </div>
                   </div>
-                  <span
-                    className={`px-3 py-1 rounded text-xs font-medium ${
-                      date.status === 'planned'
-                        ? 'bg-blue-600 text-white'
-                        : date.status === 'completed'
-                        ? 'bg-green-600 text-white'
-                        : 'bg-gray-600 text-gray-300'
-                    }`}
-                  >
-                    {date.status}
+
+                  <span className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${statusColors[date.status]}`}>
+                    {date.status === 'planned' && '⏰'} {date.status === 'completed' && '✓'} {date.status === 'canceled' && '✕'} {date.status}
                   </span>
                 </div>
+
                 {date.status === 'planned' && (
-                  <div className="flex gap-2">
-                    <button
+                  <div className="pt-4 border-t border-purple-500/20 flex gap-2 flex-wrap">
+                    <Button
+                      variant="secondary"
+                      size="sm"
+                      isLoading={updatingDate}
                       onClick={() => handleUpdateStatus(date.id, 'completed')}
-                      disabled={updatingDate}
-                      className="px-3 py-1 bg-green-600 hover:bg-green-700 disabled:bg-gray-600 text-white text-sm rounded font-medium transition"
                     >
                       Complete
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      isLoading={updatingDate}
                       onClick={() => handleUpdateStatus(date.id, 'canceled')}
-                      disabled={updatingDate}
-                      className="px-3 py-1 bg-yellow-600 hover:bg-yellow-700 disabled:bg-gray-600 text-white text-sm rounded font-medium transition"
                     >
                       Cancel
-                    </button>
-                    <button
+                    </Button>
+                    <Button
+                      variant="danger"
+                      size="sm"
+                      isLoading={deletingDate}
                       onClick={() => handleDelete(date.id)}
-                      disabled={deletingDate}
-                      className="px-3 py-1 bg-red-600 hover:bg-red-700 disabled:bg-gray-600 text-white text-sm rounded font-medium transition"
                     >
                       Delete
-                    </button>
+                    </Button>
                   </div>
                 )}
-              </div>
+              </GlassmorphicCard>
             ))}
           </div>
         )}
+      </div>
 
-        {/* Action Button */}
-        {!isLoading && currentDates.length > 0 && (
-          <div className="mt-8">
-            <button
-              onClick={() => setShowModal(true)}
-              className="px-6 py-3 bg-blue-600 hover:bg-blue-700 text-white rounded-lg font-semibold transition"
+      {/* Plan Date Modal */}
+      <Modal
+        isOpen={showModal}
+        onClose={() => {
+          setShowModal(false);
+          setFormData({ wishlist_item_id: '', scheduled_at: '', location: '', note: '' });
+        }}
+        title="📅 Plan a Date"
+        footer={
+          <div className="flex gap-3">
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setShowModal(false);
+                setFormData({ wishlist_item_id: '', scheduled_at: '', location: '', note: '' });
+              }}
             >
-              + Plan Another Date
-            </button>
+              Cancel
+            </Button>
+            <Button
+              isLoading={creatingDate}
+              onClick={handleCreateDate}
+            >
+              Plan Date
+            </Button>
           </div>
-        )}
-      </main>
+        }
+      >
+        <div className="space-y-4">
+          <div>
+            <label className="block text-sm font-semibold text-purple-300 tracking-wide mb-2">
+              Wishlist Item (Optional)
+            </label>
+            <select
+              value={formData.wishlist_item_id}
+              onChange={(e) => setFormData({ ...formData, wishlist_item_id: e.target.value })}
+              className="w-full px-5 py-3 bg-slate-700/50 text-white rounded-xl border border-purple-500/30 focus:border-pink-500 focus:outline-none transition backdrop-blur-sm font-medium"
+            >
+              <option value="">Choose a wish... (optional)</option>
+              {wishlistItems.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {item.title}
+                </option>
+              ))}
+            </select>
+          </div>
 
-      {/* Modal */}
-      {showModal && (
-        <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-          <div className="bg-gray-800 rounded-lg shadow-xl max-w-md w-full p-8">
-            <h2 className="text-2xl font-bold text-white mb-6">Plan a Date</h2>
+          <div>
+            <label className="block text-sm font-semibold text-purple-300 tracking-wide mb-2">
+              Date & Time
+            </label>
+            <input
+              type="datetime-local"
+              value={formData.scheduled_at}
+              onChange={(e) => setFormData({ ...formData, scheduled_at: e.target.value })}
+              className="w-full px-5 py-3 bg-slate-700/50 text-white rounded-xl border border-purple-500/30 focus:border-pink-500 focus:outline-none transition backdrop-blur-sm font-medium"
+            />
+          </div>
 
-            <div className="space-y-4">
-              <div>
-                <label className="block text-gray-300 text-sm font-medium mb-2">
-                  Wishlist Item (Optional)
-                </label>
-                <select
-                  value={formData.wishlist_item_id}
-                  onChange={(e) => setFormData({ ...formData, wishlist_item_id: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:border-blue-500 focus:outline-none"
-                >
-                  <option value="">Choose an item...</option>
-                  {wishlistItems.map((item) => (
-                    <option key={item.id} value={item.id}>
-                      {item.title}
-                    </option>
-                  ))}
-                </select>
-              </div>
+          <Input
+            label="Location (Optional)"
+            type="text"
+            value={formData.location}
+            onChange={(e) => setFormData({ ...formData, location: e.target.value })}
+            placeholder="Where will you go?"
+          />
 
-              <div>
-                <label className="block text-gray-300 text-sm font-medium mb-2">Date & Time</label>
-                <input
-                  type="datetime-local"
-                  value={formData.scheduled_at}
-                  onChange={(e) => setFormData({ ...formData, scheduled_at: e.target.value })}
-                  className="w-full px-4 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-300 text-sm font-medium mb-2">
-                  Location (Optional)
-                </label>
-                <input
-                  type="text"
-                  value={formData.location}
-                  onChange={(e) => setFormData({ ...formData, location: e.target.value })}
-                  placeholder="Where will you go?"
-                  className="w-full px-4 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:border-blue-500 focus:outline-none"
-                />
-              </div>
-
-              <div>
-                <label className="block text-gray-300 text-sm font-medium mb-2">
-                  Notes (Optional)
-                </label>
-                <textarea
-                  value={formData.note}
-                  onChange={(e) => setFormData({ ...formData, note: e.target.value })}
-                  placeholder="Add any notes..."
-                  rows={3}
-                  className="w-full px-4 py-2 bg-gray-700 text-white rounded border border-gray-600 focus:border-blue-500 focus:outline-none resize-none"
-                />
-              </div>
-
-              <div className="flex gap-3">
-                <button
-                  onClick={() => {
-                    setShowModal(false);
-                    setFormData({ wishlist_item_id: '', scheduled_at: '', location: '', note: '' });
-                  }}
-                  className="flex-1 px-4 py-2 bg-gray-700 hover:bg-gray-600 text-white rounded font-medium transition"
-                >
-                  Cancel
-                </button>
-                <button
-                  onClick={handleCreateDate}
-                  disabled={creatingDate}
-                  className="flex-1 px-4 py-2 bg-blue-600 hover:bg-blue-700 disabled:bg-gray-600 text-white rounded font-medium transition"
-                >
-                  {creatingDate ? 'Planning...' : 'Plan Date'}
-                </button>
-              </div>
-            </div>
+          <div>
+            <label className="block text-sm font-semibold text-purple-300 tracking-wide mb-2">
+              Notes (Optional)
+            </label>
+            <textarea
+              value={formData.note}
+              onChange={(e) => setFormData({ ...formData, note: e.target.value })}
+              placeholder="Add any special notes or plans..."
+              rows={3}
+              className="w-full px-5 py-3 bg-slate-700/50 text-white rounded-xl border border-purple-500/30 focus:border-pink-500 focus:outline-none transition backdrop-blur-sm placeholder-gray-500 font-medium resize-none"
+            />
           </div>
         </div>
-      )}
+      </Modal>
     </div>
   );
 }

@@ -52,7 +52,7 @@ export function Navbar() {
               <button
                 key={item.href}
                 onClick={() => navigate(item.href)}
-                className="text-white hover:bg-white hover:bg-opacity-20 px-3 py-2 rounded-md text-sm font-medium transition"
+                className="text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
               >
                 {item.label}
               </button>
@@ -86,7 +86,7 @@ export function Navbar() {
             )}
             <button
               onClick={() => setIsOpen(!isOpen)}
-              className="text-white hover:bg-white hover:bg-opacity-20 px-3 py-2 rounded-md text-sm font-medium transition"
+              className="text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
             >
               ☰
             </button>
@@ -103,7 +103,7 @@ export function Navbar() {
                   navigate(item.href);
                   setIsOpen(false);
                 }}
-                className="block w-full text-left text-white hover:bg-white hover:bg-opacity-20 px-3 py-2 rounded-md text-sm font-medium transition"
+                className="block w-full text-left text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
               >
                 {item.label}
               </button>
