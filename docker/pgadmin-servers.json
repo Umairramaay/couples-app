@@ -1,0 +1,16 @@
+{
+  "Servers": {
+    "1": {
+      "Name": "Couples Database",
+      "Group": "Servers",
+      "Host": "db",
+      "Port": 5432,
+      "MaintenanceDB": "postgres",
+      "Username": "couples_user",
+      "Password": "couples_password_123",
+      "SSLMode": "prefer",
+      "Shared": false,
+      "Comments": "Auto-registered server"
+    }
+  }
+}
