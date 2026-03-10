@@ -66,3 +66,18 @@ Backend:
 - expose activity catalog endpoints
 - support filtering
 - allow linking catalog activity to wishlist/planned dates
+
+## Implementation notes
+
+The activity catalog uses the same PostgreSQL application database.
+
+Files:
+- `db/schema/002_activity_catalog.sql` creates the normalized catalog tables
+- `db/schema/003_activity_catalog_links.sql` links catalog activities to wishlist/planned dates
+- `db/seed/lisbon_activity_seed_200.csv` contains the initial flat seed dataset
+- `db/seed/import_activity_catalog.sql` loads the flat seed dataset into normalized tables
+
+Expected load flow:
+1. Run schema SQL files
+2. Load the seed CSV into staging
+3. Run import script
