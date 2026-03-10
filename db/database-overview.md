@@ -1,7 +1,7 @@
 ## Shared Database Schema
 [Database Schema Link](https://www.drawdb.app/editor?shareId=2718aa5c835183b971ef9f75e3c631f9)
 
-<img src="./database-diagram.png" alt="Database ERD" width="900">
+<img src="./database-diagram.png" alt="Database ERD" width="1100">
 
 # Database Overview
 
