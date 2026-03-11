@@ -5,9 +5,15 @@ from rest_framework import status
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
 from rest_framework.views import APIView
+from rest_framework.viewsets import ModelViewSet
+from rest_framework.decorators import action
+from django.db.models import Q
 
-from .models import Couple
-from .serializers import CoupleSerializer
+from .models import Couple, Letter
+from .serializers import (
+    CoupleSerializer,
+    LetterListSerializer, LetterDetailSerializer, LetterCreateSerializer
+)
 
 User = get_user_model()
 
@@ -229,3 +235,129 @@ class UnlinkRequestView(APIView):
             "status",
         ])
         return Response(CoupleSerializer(couple).data)
+
+
+class LetterViewSet(ModelViewSet):
+    """
+    ViewSet for Letter.
+    Allows sending, receiving, and managing love letters between couple members.
+    """
+    permission_classes = [IsAuthenticated]
+
+    def get_serializer_class(self):
+        """Use different serializers based on action."""
+        if self.action == 'create':
+            return LetterCreateSerializer
+        elif self.action == 'retrieve':
+            return LetterDetailSerializer
+        return LetterListSerializer
+
+    def get_queryset(self):
+        """Return letters where user is sender or recipient."""
+        user = self.request.user
+        return Letter.objects.filter(
+            Q(sender=user) | Q(recipient=user)
+        ).select_related(
+            'sender', 'recipient', 'couple'
+        )
+
+    def perform_create(self, serializer):
+        """Letter sender is set from request user via serializer."""
+        serializer.save()
+
+    @action(detail=False, methods=['get'])
+    def unread_popups(self, request):
+        """
+        Get unread letters (pop-ups for recipient).
+        These are letters addressed to the user that haven't been read yet.
+        """
+        unread_letters = Letter.objects.filter(
+            recipient=request.user,
+            is_read=False
+        ).select_related('sender', 'recipient', 'couple')
+
+        serializer = LetterListSerializer(unread_letters, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def sent_one_time(self, request):
+        """
+        Get one-time letters sent by user.
+        These are letters sent in one_time delivery mode.
+        """
+        letters = Letter.objects.filter(
+            sender=request.user,
+            delivery_mode=Letter.DeliveryMode.ONE_TIME
+        ).select_related('sender', 'recipient', 'couple')
+
+        serializer = LetterListSerializer(letters, many=True)
+        return Response(serializer.data)
+
+    @action(detail=False, methods=['get'])
+    def couple_archive(self, request):
+        """
+        Get couple's letter archive (always delivery mode).
+        These are letters between user's couple with delivery_mode=always.
+        """
+        couple = Couple.live_for_user(request.user)
+        if not couple:
+            return Response(
+                {"detail": "No active couple"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        letters = Letter.objects.filter(
+            couple=couple,
+            delivery_mode=Letter.DeliveryMode.ALWAYS
+        ).select_related('sender', 'recipient', 'couple')
+
+        serializer = LetterListSerializer(letters, many=True)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def mark_as_read(self, request, pk=None):
+        """Mark a letter as read. Only recipient can mark it as read."""
+        try:
+            letter = Letter.objects.get(pk=pk)
+        except Letter.DoesNotExist:
+            return Response(
+                {"detail": "Not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Only recipient can mark as read
+        if letter.recipient != request.user:
+            return Response(
+                {"detail": "Only recipient can mark as read"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        letter.mark_as_read()
+        serializer = LetterDetailSerializer(letter)
+        return Response(serializer.data)
+
+    @action(detail=True, methods=['post'])
+    def archive(self, request, pk=None):
+        """Archive a letter for the current user."""
+        try:
+            letter = Letter.objects.get(pk=pk)
+        except Letter.DoesNotExist:
+            return Response(
+                {"detail": "Not found"},
+                status=status.HTTP_404_NOT_FOUND
+            )
+
+        # Check if user is sender or recipient
+        if request.user == letter.sender:
+            letter.is_archived_by_sender = True
+        elif request.user == letter.recipient:
+            letter.is_archived_by_recipient = True
+        else:
+            return Response(
+                {"detail": "You cannot archive this letter"},
+                status=status.HTTP_403_FORBIDDEN
+            )
+
+        letter.save()
+        serializer = LetterDetailSerializer(letter)
+        return Response(serializer.data)
