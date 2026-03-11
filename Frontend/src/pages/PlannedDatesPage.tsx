@@ -1,6 +1,5 @@
 import { useState } from 'react';
 import {
-  useCurrentPlannedDate,
   usePersonalPlannedDates,
   useCouplePlannedDates,
   useCreatePlannedDate,
@@ -21,7 +20,7 @@ import {
   LoadingSpinner,
 } from '../components/shared-components';
 import { componentStyles } from '../styles/tailwind-utils';
-import type { CreatePlannedDateRequest, UpdatePlannedDateRequest } from '../types/auth';
+import type { CreatePlannedDateRequest, UpdatePlannedDateRequest, PlannedDate } from '../types/auth';
 
 export default function PlannedDatesPage() {
   const { addToast } = useToast();
@@ -36,7 +35,6 @@ export default function PlannedDatesPage() {
 
   // Queries
   const { data: user } = useCurrentUser();
-  const { data: currentDate, isLoading: loadingCurrent, error: currentError } = useCurrentPlannedDate();
   const { data: personalData, isLoading: loadingPersonal, error: personalError } = usePersonalPlannedDates();
   const { data: coupleData, isLoading: loadingCouple, error: coupleError } = useCouplePlannedDates();
   const { data: couple } = useCurrentCouple();
@@ -49,6 +47,20 @@ export default function PlannedDatesPage() {
   const hasCouple = couple && couple.status === 'active';
   const personalDates = personalData?.results || [];
   const coupleDates = coupleData?.results || [];
+
+  // Calculate next planned date (closest scheduled_at that is planned status)
+  const allPlannedDates = [
+    ...personalDates.filter(d => d.status === 'planned'),
+    ...coupleDates.filter(d => d.status === 'planned'),
+  ];
+  
+  const nextPlannedDate = allPlannedDates.length > 0
+    ? allPlannedDates.sort((a, b) => {
+        const aDate = new Date(a.scheduled_at || '').getTime();
+        const bDate = new Date(b.scheduled_at || '').getTime();
+        return aDate - bDate;
+      })[0]
+    : null;
 
   const handleCreateDate = () => {
     if (!formData.scheduled_at) {
@@ -89,8 +101,13 @@ export default function PlannedDatesPage() {
     });
   };
 
-  const handleUpdateStatus = (dateId: number, status: 'completed' | 'canceled') => {
-    const request: UpdatePlannedDateRequest = { status };
+  const handleUpdateStatus = (dateId: number, status: 'completed' | 'canceled', date: PlannedDate) => {
+    const request: UpdatePlannedDateRequest = {
+      scope: date.scope,
+      user: date.user,
+      couple: date.couple,
+      status,
+    };
     updateDate(
       { id: dateId, data: request },
       {
@@ -157,13 +174,6 @@ export default function PlannedDatesPage() {
 
       <div className={componentStyles.mainContainer}>
         {/* Error Messages - only show if not a 404 */}
-        {currentError && (currentError as any)?.response?.status !== 404 && (
-          <GlassmorphicCard className="p-4 mb-6 border-red-500/30">
-            <p className="text-red-300 text-sm">
-              Error loading current date: {(currentError as any)?.message || 'Unknown error'}
-            </p>
-          </GlassmorphicCard>
-        )}
         {personalError && activeTab === 'personal' && (personalError as any)?.response?.status !== 404 && (
           <GlassmorphicCard className="p-4 mb-6 border-red-500/30">
             <p className="text-red-300 text-sm">
@@ -180,41 +190,48 @@ export default function PlannedDatesPage() {
         )}
 
         {/* Current "Next Date" Hero Section */}
-        {loadingCurrent ? (
+        {loadingPersonal || loadingCouple ? (
           <GlassmorphicCard className="p-12 text-center mb-8">
             <LoadingSpinner className="mx-auto mb-4" />
             <p className="text-gray-300">Loading your next date...</p>
           </GlassmorphicCard>
-        ) : currentDate ? (
+        ) : nextPlannedDate ? (
           <GlassmorphicCard className="p-8 mb-8 border-pink-500/30">
             <div className="flex items-start justify-between mb-6">
               <div className="flex-1">
                 <h2 className="text-4xl font-bold bg-linear-to-r from-pink-400 to-purple-400 bg-clip-text text-transparent mb-4">
                   🌟 Your Next Date
                 </h2>
-                {currentDate.wishlist_item && (
+                {nextPlannedDate.wishlist_item && (
                   <h3 className="text-2xl font-bold text-white mb-4">
-                    {currentDate.wishlist_item.title}
+                    {nextPlannedDate.wishlist_item.title}
                   </h3>
                 )}
               </div>
+              <span className={`inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold whitespace-nowrap ${
+                nextPlannedDate.scope === 'couple'
+                  ? 'bg-pink-500/20 border border-pink-500/50 text-pink-300'
+                  : 'bg-blue-500/20 border border-blue-500/50 text-blue-300'
+              }`}>
+                {nextPlannedDate.scope === 'couple' ? '❤️ Couple' : '📌 Personal'}
+              </span>
             </div>
 
             <div className="space-y-3 mb-6 p-4 bg-slate-700/30 rounded-lg border border-purple-500/20">
               <p className="text-lg text-gray-200 flex items-center gap-3">
                 <span className="text-2xl">📅</span>
-                <span className="font-semibold">{formatDateTime(currentDate.scheduled_at)}</span>
+                <span className="font-semibold">{formatDateTime(nextPlannedDate.scheduled_at)}</span>
               </p>
-              {currentDate.location && (
+              {nextPlannedDate.location && (
                 <p className="text-lg text-gray-200 flex items-center gap-3">
                   <span className="text-2xl">📍</span>
-                  <span>{currentDate.location}</span>
+                  <span>{nextPlannedDate.location}</span>
                 </p>
               )}
-              {currentDate.note && (
+              {nextPlannedDate.note && (
                 <p className="text-lg text-gray-300 flex items-start gap-3 pt-2 border-t border-purple-500/20">
                   <span className="text-2xl mt-1">📝</span>
-                  <span>{currentDate.note}</span>
+                  <span>{nextPlannedDate.note}</span>
                 </p>
               )}
             </div>
@@ -222,14 +239,14 @@ export default function PlannedDatesPage() {
             <div className="flex gap-3">
               <Button
                 variant="secondary"
-                onClick={() => handleUpdateStatus(currentDate.id, 'completed')}
+                onClick={() => handleUpdateStatus(nextPlannedDate.id, 'completed', nextPlannedDate)}
                 isLoading={updatingDate}
               >
                 ✓ Mark Completed
               </Button>
               <Button
                 variant="outline"
-                onClick={() => handleUpdateStatus(currentDate.id, 'canceled')}
+                onClick={() => handleUpdateStatus(nextPlannedDate.id, 'canceled', nextPlannedDate)}
                 isLoading={updatingDate}
               >
                 ✗ Cancel Date
@@ -237,16 +254,173 @@ export default function PlannedDatesPage() {
             </div>
           </GlassmorphicCard>
         ) : (
-          <EmptyState
-            icon="📅"
-            title="No Date Planned Yet"
-            description="Start planning your next special moment together!"
-            action={
-              <Button onClick={() => setShowModal(true)}>
-                Plan Your First Date
-              </Button>
-            }
-          />
+          <div className="mb-8">
+            <h3 className="text-2xl font-bold text-white mb-6">
+              ✨ Upcoming Dates
+            </h3>
+            
+            {loadingPersonal && loadingCouple ? (
+              <GlassmorphicCard className="p-12 text-center">
+                <LoadingSpinner className="mx-auto mb-4" />
+                <p className="text-gray-300">Loading your dates...</p>
+              </GlassmorphicCard>
+            ) : personalDates.filter(d => d.status === 'planned').length === 0 && coupleDates.filter(d => d.status === 'planned').length === 0 ? (
+              <EmptyState
+                icon="📅"
+                title="No Date Planned Yet"
+                description="Start planning your next special moment together!"
+                action={
+                  <Button onClick={() => setShowModal(true)}>
+                    Plan Your First Date
+                  </Button>
+                }
+              />
+            ) : (
+              <div className="space-y-4">
+                {/* Personal Dates */}
+                {personalDates.filter(d => d.status === 'planned').map((date) => (
+                  <GlassmorphicCard
+                    key={`personal-${date.id}`}
+                    className="p-6 relative overflow-hidden group border-l-4 border-l-blue-500"
+                  >
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="flex items-start gap-3 flex-1">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-blue-500/20 border border-blue-500/50 text-blue-300 whitespace-nowrap">
+                          📌 Personal
+                        </span>
+                        <div className="flex-1">
+                          {date.wishlist_item && (
+                            <h3 className="text-xl font-bold text-white group-hover:text-pink-300 transition mb-2">
+                              {date.wishlist_item.title}
+                            </h3>
+                          )}
+                          <div className="space-y-2 text-gray-300">
+                            <p className="flex items-center gap-2">
+                              <span>📅</span> {formatDateTime(date.scheduled_at)}
+                            </p>
+                            {date.location && (
+                              <p className="flex items-center gap-2">
+                                <span>📍</span> {date.location}
+                              </p>
+                            )}
+                            {date.note && (
+                              <p className="flex items-start gap-2 text-sm">
+                                <span>📝</span> <span>{date.note}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${statusColors[date.status]}`}>
+                        {date.status === 'planned' && '⏰'} {date.status === 'completed' && '✓'} {date.status === 'canceled' && '✕'} {date.status}
+                      </span>
+                    </div>
+
+                    {date.status === 'planned' && (
+                      <div className="pt-4 border-t border-purple-500/20 flex gap-2 flex-wrap">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isLoading={updatingDate}
+                          onClick={() => handleUpdateStatus(date.id, 'completed', date)}
+                        >
+                          Complete
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          isLoading={updatingDate}
+                          onClick={() => handleUpdateStatus(date.id, 'canceled', date)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={deletingDate}
+                          onClick={() => handleDelete(date.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </GlassmorphicCard>
+                ))}
+
+                {/* Couple Dates */}
+                {coupleDates.filter(d => d.status === 'planned').map((date) => (
+                  <GlassmorphicCard
+                    key={`couple-${date.id}`}
+                    className="p-6 relative overflow-hidden group border-l-4 border-l-pink-500"
+                  >
+                    <div className="flex items-start justify-between gap-4 mb-4">
+                      <div className="flex items-start gap-3 flex-1">
+                        <span className="inline-flex items-center px-3 py-1 rounded-full text-xs font-semibold bg-pink-500/20 border border-pink-500/50 text-pink-300 whitespace-nowrap">
+                          ❤️ Couple
+                        </span>
+                        <div className="flex-1">
+                          {date.wishlist_item && (
+                            <h3 className="text-xl font-bold text-white group-hover:text-pink-300 transition mb-2">
+                              {date.wishlist_item.title}
+                            </h3>
+                          )}
+                          <div className="space-y-2 text-gray-300">
+                            <p className="flex items-center gap-2">
+                              <span>📅</span> {formatDateTime(date.scheduled_at)}
+                            </p>
+                            {date.location && (
+                              <p className="flex items-center gap-2">
+                                <span>📍</span> {date.location}
+                              </p>
+                            )}
+                            {date.note && (
+                              <p className="flex items-start gap-2 text-sm">
+                                <span>📝</span> <span>{date.note}</span>
+                              </p>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+
+                      <span className={`px-3 py-1.5 rounded-full text-xs font-semibold border whitespace-nowrap ${statusColors[date.status]}`}>
+                        {date.status === 'planned' && '⏰'} {date.status === 'completed' && '✓'} {date.status === 'canceled' && '✕'} {date.status}
+                      </span>
+                    </div>
+
+                    {date.status === 'planned' && (
+                      <div className="pt-4 border-t border-purple-500/20 flex gap-2 flex-wrap">
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          isLoading={updatingDate}
+                          onClick={() => handleUpdateStatus(date.id, 'completed', date)}
+                        >
+                          Complete
+                        </Button>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          isLoading={updatingDate}
+                          onClick={() => handleUpdateStatus(date.id, 'canceled', date)}
+                        >
+                          Cancel
+                        </Button>
+                        <Button
+                          variant="danger"
+                          size="sm"
+                          isLoading={deletingDate}
+                          onClick={() => handleDelete(date.id)}
+                        >
+                          Delete
+                        </Button>
+                      </div>
+                    )}
+                  </GlassmorphicCard>
+                ))}
+              </div>
+            )}
+          </div>
         )}
 
         {/* Tab Navigation */}
@@ -353,7 +527,7 @@ export default function PlannedDatesPage() {
                       variant="secondary"
                       size="sm"
                       isLoading={updatingDate}
-                      onClick={() => handleUpdateStatus(date.id, 'completed')}
+                      onClick={() => handleUpdateStatus(date.id, 'completed', date)}
                     >
                       Complete
                     </Button>
@@ -361,7 +535,7 @@ export default function PlannedDatesPage() {
                       variant="outline"
                       size="sm"
                       isLoading={updatingDate}
-                      onClick={() => handleUpdateStatus(date.id, 'canceled')}
+                      onClick={() => handleUpdateStatus(date.id, 'canceled', date)}
                     >
                       Cancel
                     </Button>

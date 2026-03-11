@@ -194,6 +194,9 @@ export interface CreatePlannedDateRequest {
 }
 
 export interface UpdatePlannedDateRequest {
+  scope?: 'user' | 'couple';
+  user?: number | null;
+  couple?: number | null;
   scheduled_at?: string;
   location?: string;
   note?: string;
