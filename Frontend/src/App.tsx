@@ -12,6 +12,7 @@ import DashboardPage from './pages/DashboardPage';
 import HomePage from './pages/HomePage';
 import WishlistPage from './pages/WishlistPage';
 import PlannedDatesPage from './pages/PlannedDatesPage';
+import LettersPage from './pages/LettersPage';
 
 export default function App() {
   return (
@@ -48,6 +49,14 @@ export default function App() {
                 element={
                   <ProtectedLayout>
                     <PlannedDatesPage />
+                  </ProtectedLayout>
+                }
+              />
+              <Route
+                path="/letters"
+                element={
+                  <ProtectedLayout>
+                    <LettersPage />
                   </ProtectedLayout>
                 }
               />

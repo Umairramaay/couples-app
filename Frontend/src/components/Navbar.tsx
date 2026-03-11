@@ -29,6 +29,7 @@ export function Navbar() {
     { label: 'Home', href: '/home' },
     { label: 'Wishlist', href: '/wishlist' },
     { label: 'Planned Dates', href: '/planned-dates' },
+    { label: '💌 Letters', href: '/letters' },
     { label: 'Profile', href: '/dashboard' },
   ];
 

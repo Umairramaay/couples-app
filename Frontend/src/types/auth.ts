@@ -203,6 +203,65 @@ export interface UpdatePlannedDateRequest {
   status?: 'planned' | 'completed' | 'canceled';
 }
 
+// ==================== Letter Types ====================
+
+export type DeliveryMode = 'one_time' | 'always';
+export type Mood = 'romantic' | 'playful' | 'sincere' | 'apologetic' | 'grateful' | 'adventurous' | 'vulnerable' | 'humorous';
+export type Tone = 'light_hearted' | 'serious' | 'poetic' | 'casual' | 'formal';
+export type FontStyle = 'cursive' | 'handwritten' | 'typewriter' | 'elegant' | 'modern';
+export type ColorTheme = 'romantic_red' | 'soft_pink' | 'sunset_orange' | 'midnight_blue' | 'golden' | 'lavender' | 'ocean_blue' | 'emerald_green';
+export type RevealEmotion = 'i_love_you' | 'i_miss_you' | 'thinking_of_you' | 'i_appreciate_you' | 'i_need_you' | 'i_am_sorry' | 'lets_reconnect' | 'custom';
+
+export interface Letter {
+  id: string;
+  sender: number;
+  sender_name: string;
+  sender_first_name: string;
+  recipient: number;
+  recipient_first_name: string;
+  recipient_display_name?: string;
+  couple: number;
+  subject: string;
+  content?: string;
+  mood: Mood;
+  tone: Tone;
+  emoji: string;
+  reveal_emotion: RevealEmotion;
+  color_theme: ColorTheme;
+  font_style: FontStyle;
+  is_anonymous: boolean;
+  is_anonymous_letter?: boolean;
+  is_read: boolean;
+  delivery_mode: DeliveryMode;
+  sent_at: string;
+  read_at: string | null;
+  created_at: string;
+  updated_at?: string;
+  scheduled_for?: string | null;
+}
+
+export interface LetterListResponse {
+  count?: number;
+  results?: Letter[];
+}
+
+export interface CreateLetterRequest {
+  recipient: number;
+  couple: number;
+  recipient_display_name?: string;
+  subject?: string;
+  content: string;
+  delivery_mode: DeliveryMode;
+  scheduled_for?: string | null;
+  mood: Mood;
+  tone: Tone;
+  font_style: FontStyle;
+  color_theme: ColorTheme;
+  emoji: string;
+  reveal_emotion: RevealEmotion;
+  is_anonymous: boolean;
+}
+
 export interface UseMutationResult<TData, TError> {
   mutate: (data: any, options?: any) => void;
   isPending: boolean;

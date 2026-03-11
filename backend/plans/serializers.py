@@ -1,5 +1,5 @@
 from rest_framework import serializers
-from .models import WishlistItem, PlannedDate
+from .models import WishlistItem, PlannedDate, ActivityCategory, ActivityType, ActivityTag, ActivityCatalog
 from accounts.serializers import UserSerializer
 from couples.serializers import CoupleSerializer
 
@@ -139,3 +139,44 @@ class PlannedDateSerializer(serializers.ModelSerializer):
                     )
         
         return data
+
+
+# ============================================
+# ACTIVITY SERIALIZERS
+# ============================================
+
+class ActivityCategorySerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ActivityCategory
+        fields = ('id', 'code', 'name', 'sort_order', 'is_active', 'created_at')
+
+
+class ActivityTypeSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+
+    class Meta:
+        model = ActivityType
+        fields = ('id', 'category', 'category_name', 'code', 'name', 'is_active', 'created_at')
+
+
+class ActivityTagSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = ActivityTag
+        fields = ('id', 'code', 'name', 'is_active', 'created_at')
+
+
+class ActivityCatalogSerializer(serializers.ModelSerializer):
+    category_name = serializers.CharField(source='category.name', read_only=True)
+    activity_type_name = serializers.CharField(source='activity_type.name', read_only=True)
+    tags = ActivityTagSerializer(many=True, read_only=True)
+
+    class Meta:
+        model = ActivityCatalog
+        fields = (
+            'id', 'title', 'slug', 'city', 'area', 'description_short',
+            'category', 'category_name', 'activity_type', 'activity_type_name',
+            'tags', 'indoor_outdoor', 'time_of_day', 'budget_level',
+            'duration_bucket', 'distance_bucket', 'romance_level', 'energy_level',
+            'source_type', 'booking_needed', 'is_active', 'created_at'
+        )
+

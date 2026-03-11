@@ -1,11 +1,11 @@
 from django.conf import settings
-from django.db import models
 from django.db import models, transaction
 from django.db.models import Q
 from django.contrib.auth import get_user_model
 from django.core.exceptions import ValidationError
 from django.utils import timezone
 from datetime import timedelta
+import uuid
 
 
 User = get_user_model()
@@ -68,7 +68,7 @@ class Couple(models.Model):
 
     def __str__(self):
         return f"{self.user_a} ↔ {self.user_b} [{self.status}]"
-    
+
     def clean(self):
         # 1️⃣ Prevent self-couple
         if self.user_a_id == self.user_b_id:
@@ -138,3 +138,200 @@ class Couple(models.Model):
             self.unlink_requested_by_b_at = value
 
 
+class Letter(models.Model):
+    """
+    Love letters between partners with romantic metadata.
+    Supports one-time messages, recurring letters, and scheduled delivery.
+    """
+
+    class DeliveryMode(models.TextChoices):
+        ONE_TIME = "one_time", "One Time (Auto-archive after reading)"
+        ALWAYS = "always", "Always (Recurring in couple archive)"
+
+    class Mood(models.TextChoices):
+        ROMANTIC = "romantic", "Romantic"
+        PLAYFUL = "playful", "Playful"
+        SINCERE = "sincere", "Sincere"
+        APOLOGETIC = "apologetic", "Apologetic"
+        GRATEFUL = "grateful", "Grateful"
+        ADVENTUROUS = "adventurous", "Adventurous"
+        VULNERABLE = "vulnerable", "Vulnerable"
+        HUMOROUS = "humorous", "Humorous"
+
+    class Tone(models.TextChoices):
+        LIGHT_HEARTED = "light_hearted", "Light-hearted"
+        SERIOUS = "serious", "Serious"
+        POETIC = "poetic", "Poetic"
+        CASUAL = "casual", "Casual"
+        FORMAL = "formal", "Formal"
+
+    class FontStyle(models.TextChoices):
+        CURSIVE = "cursive", "Cursive"
+        HANDWRITTEN = "handwritten", "Handwritten"
+        TYPEWRITER = "typewriter", "Typewriter"
+        ELEGANT = "elegant", "Elegant"
+        MODERN = "modern", "Modern"
+
+    class ColorTheme(models.TextChoices):
+        ROMANTIC_RED = "romantic_red", "Romantic Red"
+        SOFT_PINK = "soft_pink", "Soft Pink"
+        SUNSET_ORANGE = "sunset_orange", "Sunset Orange"
+        MIDNIGHT_BLUE = "midnight_blue", "Midnight Blue"
+        GOLDEN = "golden", "Golden"
+        LAVENDER = "lavender", "Lavender"
+        OCEAN_BLUE = "ocean_blue", "Ocean Blue"
+        EMERALD_GREEN = "emerald_green", "Emerald Green"
+
+    class RevealEmotion(models.TextChoices):
+        I_LOVE_YOU = "i_love_you", "I Love You ❤️"
+        I_MISS_YOU = "i_miss_you", "I Miss You 💭"
+        THINKING_OF_YOU = "thinking_of_you", "Thinking of You 💭"
+        I_APPRECIATE_YOU = "i_appreciate_you", "I Appreciate You 🙏"
+        I_NEED_YOU = "i_need_you", "I Need You 🤍"
+        I_AM_SORRY = "i_am_sorry", "I Am Sorry 💔"
+        LETS_RECONNECT = "lets_reconnect", "Let's Reconnect 🔄"
+        CUSTOM = "custom", "Custom Message"
+
+    # Primary key
+    id = models.UUIDField(primary_key=True, default=uuid.uuid4, editable=False)
+
+    # Core relationship
+    sender = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='letters_sent'
+    )
+    recipient = models.ForeignKey(
+        User,
+        on_delete=models.CASCADE,
+        related_name='letters_received'
+    )
+    couple = models.ForeignKey(
+        Couple,
+        on_delete=models.CASCADE,
+        related_name='letters'
+    )
+
+    # Content
+    subject = models.CharField(max_length=255, blank=True, null=True)
+    content = models.TextField()
+
+    # Custom nickname for recipient in this letter (e.g., "my girl", "love")
+    recipient_display_name = models.CharField(
+        max_length=100,
+        blank=True,
+        null=True,
+        help_text="Custom name to refer to recipient (e.g., 'my girl'). If blank, defaults to their first name or username"
+    )
+
+    # Delivery settings
+    delivery_mode = models.CharField(
+        max_length=20,
+        choices=DeliveryMode.choices,
+        default=DeliveryMode.ALWAYS
+    )
+    scheduled_for = models.DateTimeField(null=True, blank=True, help_text="Leave blank to send now")
+
+    # Romantic metadata
+    mood = models.CharField(
+        max_length=20,
+        choices=Mood.choices,
+        default=Mood.SINCERE
+    )
+    tone = models.CharField(
+        max_length=20,
+        choices=Tone.choices,
+        default=Tone.CASUAL
+    )
+    font_style = models.CharField(
+        max_length=20,
+        choices=FontStyle.choices,
+        default=FontStyle.ELEGANT
+    )
+    color_theme = models.CharField(
+        max_length=20,
+        choices=ColorTheme.choices,
+        default=ColorTheme.ROMANTIC_RED
+    )
+    emoji = models.CharField(max_length=10, blank=True, null=True, help_text="Choose an emoji to personalize the letter")
+    reveal_emotion = models.CharField(
+        max_length=30,
+        choices=RevealEmotion.choices,
+        default=RevealEmotion.CUSTOM
+    )
+    is_anonymous = models.BooleanField(default=False, help_text="Don't show sender name (surprise message)")
+
+    # Read status
+    is_read = models.BooleanField(default=False)
+    read_at = models.DateTimeField(null=True, blank=True)
+
+    # Archive status (different for sender and recipient based on mode)
+    is_archived_by_sender = models.BooleanField(default=False)
+    is_archived_by_recipient = models.BooleanField(default=False)
+
+    # Timestamps
+    sent_at = models.DateTimeField(auto_now_add=True)
+    created_at = models.DateTimeField(auto_now_add=True)
+    updated_at = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        ordering = ['-sent_at']
+        indexes = [
+            models.Index(
+                fields=['recipient', 'is_read'],
+                condition=models.Q(is_read=False),
+                name='idx_letter_unread'
+            ),
+            models.Index(
+                fields=['couple', 'is_read'],
+                name='idx_letter_couple_read'
+            ),
+            models.Index(
+                fields=['recipient', 'delivery_mode'],
+                name='idx_letter_delivery_mode'
+            ),
+            models.Index(fields=['scheduled_for'], name='idx_letter_scheduled'),
+        ]
+
+    def clean(self):
+        """Validate letter logic."""
+        # Sender and recipient must be different
+        if self.sender_id == self.recipient_id:
+            raise ValidationError("You cannot send a letter to yourself.")
+
+        # Sender and recipient must be in the same couple
+        if self.couple:
+            if not (
+                (self.couple.user_a == self.sender and self.couple.user_b == self.recipient) or
+                (self.couple.user_b == self.sender and self.couple.user_a == self.recipient)
+            ):
+                raise ValidationError("Sender and recipient must be in the same couple.")
+
+    def save(self, *args, **kwargs):
+        self.clean()
+
+        # For one-time letters, auto-archive on sender side
+        if self.delivery_mode == self.DeliveryMode.ONE_TIME:
+            self.is_archived_by_sender = True
+        # For always letters, no auto-archive (stays in couple archive permanently)
+        else:
+            self.is_archived_by_sender = False
+            self.is_archived_by_recipient = False
+
+        super().save(*args, **kwargs)
+
+    def mark_as_read(self):
+        """Mark letter as read and optionally archive."""
+        self.is_read = True
+        self.read_at = timezone.now()
+
+        # For one-time letters, auto-archive on recipient side after reading
+        if self.delivery_mode == self.DeliveryMode.ONE_TIME:
+            self.is_archived_by_recipient = True
+        # For always letters, they stay visible in couple archive
+        # so we don't archive them
+
+        self.save()
+
+    def __str__(self):
+        return f"Letter from {self.sender.username} to {self.recipient.username} - {self.mood}"
