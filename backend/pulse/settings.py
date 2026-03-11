@@ -12,6 +12,7 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
+import dj_database_url
 
 # Load environment variables from .env file
 load_dotenv()
@@ -29,7 +30,28 @@ SECRET_KEY = os.getenv("SECRET_KEY", "django-insecure-2i521ej(e@q73cf!(1dso0p_bc
 # SECURITY WARNING: don't run with debug turned on in production!
 DEBUG = os.getenv("DEBUG", "True").lower() == "true"
 
-ALLOWED_HOSTS = os.getenv("ALLOWED_HOSTS", "localhost,127.0.0.1,0.0.0.0").split(",")
+# Allow hosts: include Railway domains and environment-specific hosts
+ALLOWED_HOSTS = [
+    "localhost",
+    "127.0.0.1",
+    "0.0.0.0",
+    "*.railway.app",
+    "*.up.railway.app",
+]
+# Add hosts from ALLOWED_HOSTS env var if provided
+env_hosts = os.getenv("ALLOWED_HOSTS", "").strip()
+if env_hosts:
+    ALLOWED_HOSTS.extend([h.strip() for h in env_hosts.split(",")])
+
+# Production security settings
+if not DEBUG:
+    SECURE_SSL_REDIRECT = True
+    SESSION_COOKIE_SECURE = True
+    CSRF_COOKIE_SECURE = True
+    SECURE_BROWSER_XSS_FILTER = True
+    SECURE_CONTENT_SECURITY_POLICY = {
+        "default-src": ("'self'",),
+    }
 
 
 # Application definition - Conditionally include Redis/Channels
@@ -124,14 +146,14 @@ SIMPLE_JWT = {
 }
 
 DATABASES = {
-    "default": {
-        "ENGINE": os.getenv("DB_ENGINE", "django.db.backends.postgresql"),
-        "NAME": os.getenv("DB_NAME", "couples_db"),
-        "USER": os.getenv("DB_USER", "couples_user"),
-        "PASSWORD": os.getenv("DB_PASSWORD", "couples_password_123"),
-        "HOST": os.getenv("DB_HOST", "127.0.0.1"),
-        "PORT": os.getenv("DB_PORT", "5432"),
-    }
+    "default": dj_database_url.config(
+        # Railway DATABASE_URL on production, fallback to individual env vars
+        default=f"postgresql://{os.getenv('DB_USER', 'couples_user')}:{os.getenv('DB_PASSWORD', 'couples_password_123')}@{os.getenv('DB_HOST', '127.0.0.1')}:{os.getenv('DB_PORT', '5432')}/{os.getenv('DB_NAME', 'couples_db')}",
+        conn_max_age=600,
+        # For production: enable SSL
+        conn_health_checks=True,
+        ssl_require=(not DEBUG),  # Require SSL in production
+    )
 }
 
 # Conditionally configure Redis and Channels
@@ -190,6 +212,69 @@ STATIC_ROOT = os.path.join(BASE_DIR, 'staticfiles')
 DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 
 # CORS Configuration
-CORS_ALLOWED_ORIGINS = os.getenv("CORS_ALLOWED_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173").split(",")
+cors_origins = [
+    "http://localhost:5173",
+    "http://127.0.0.1:5173",
+    "https://*.railway.app",
+    "https://*.up.railway.app",
+]
+env_cors = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
+if env_cors:
+    cors_origins.extend([origin.strip() for origin in env_cors.split(",")])
 
-CORS_ALLOW_CREDENTIALS = False
+CORS_ALLOWED_ORIGINS = cors_origins
+CORS_ALLOW_CREDENTIALS = True
+
+# ============================================
+# PRODUCTION & RAILWAY SETTINGS
+# ============================================
+
+# Logging configuration for production
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'verbose': {
+            'format': '{levelname} {asctime} {module} {process:d} {thread:d} {message}',
+            'style': '{',
+        },
+        'simple': {
+            'format': '{levelname} {message}',
+            'style': '{',
+        },
+    },
+    'handlers': {
+        'console': {
+            'class': 'logging.StreamHandler',
+            'formatter': 'verbose' if DEBUG else 'simple',
+        },
+    },
+    'root': {
+        'handlers': ['console'],
+        'level': 'INFO',
+    },
+    'loggers': {
+        'django': {
+            'handlers': ['console'],
+            'level': 'INFO' if not DEBUG else 'DEBUG',
+            'propagate': False,
+        },
+    },
+}
+
+# Railway-specific settings
+# Trust X-Forwarded-For header for correct client IP
+SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_FOR', '*.railway.app')
+USE_X_FORWARDED_HOST = True
+USE_X_FORWARDED_PORT = True
+
+# Static file optimization
+STATIC_URL = '/static/'
+STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
+
+# Database connection pooling for production
+if not DEBUG:
+    DATABASES['default']['OPTIONS'] = {
+        'connect_timeout': 10,
+        'options': '-c statement_timeout=30000'
+    }

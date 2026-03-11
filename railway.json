@@ -1,0 +1,14 @@
+{
+  "build": {
+    "builder": "dockerfile",
+    "dockerfile": "backend/Dockerfile",
+    "buildArgs": {
+      "environment": "production"
+    }
+  },
+  "deploy": {
+    "startCommand": ""
+  }
+}
+
+
