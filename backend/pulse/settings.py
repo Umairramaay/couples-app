@@ -12,7 +12,6 @@ https://docs.djangoproject.com/en/4.2/ref/settings/
 import os
 from pathlib import Path
 from dotenv import load_dotenv
-import dj_database_url
 
 # Load environment variables from .env file
 load_dotenv()
@@ -146,15 +145,22 @@ SIMPLE_JWT = {
 }
 
 DATABASES = {
-    "default": dj_database_url.config(
-        # Railway DATABASE_URL on production, fallback to individual env vars
-        default=f"postgresql://{os.getenv('DB_USER', 'couples_user')}:{os.getenv('DB_PASSWORD', 'couples_password_123')}@{os.getenv('DB_HOST', '127.0.0.1')}:{os.getenv('DB_PORT', '5432')}/{os.getenv('DB_NAME', 'couples_db')}",
-        conn_max_age=600,
-        # For production: enable SSL
-        conn_health_checks=True,
-        ssl_require=(not DEBUG),  # Require SSL in production
-    )
+    "default": {
+        "ENGINE": "django.db.backends.postgresql",
+        "NAME": os.getenv("PGDATABASE", os.getenv("DB_NAME", "couples_db")),
+        "USER": os.getenv("PGUSER", os.getenv("DB_USER", "couples_user")),
+        "PASSWORD": os.getenv("PGPASSWORD", os.getenv("DB_PASSWORD", "couples_password_123")),
+        "HOST": os.getenv("PGHOST", os.getenv("DB_HOST", "127.0.0.1")),
+        "PORT": os.getenv("PGPORT", os.getenv("DB_PORT", "5432")),
+        "CONN_MAX_AGE": 600,
+        "CONN_HEALTH_CHECKS": True,
+        "OPTIONS": {
+            "connect_timeout": 10,
+            "sslmode": "require" if not DEBUG else "prefer",
+        } if not DEBUG else {},
+    }
 }
+
 
 # Conditionally configure Redis and Channels
 if USE_REDIS and USE_CHANNELS:
@@ -271,10 +277,3 @@ USE_X_FORWARDED_PORT = True
 # Static file optimization
 STATIC_URL = '/static/'
 STATICFILES_STORAGE = 'whitenoise.storage.CompressedManifestStaticFilesStorage'
-
-# Database connection pooling for production
-if not DEBUG:
-    DATABASES['default']['OPTIONS'] = {
-        'connect_timeout': 10,
-        'options': '-c statement_timeout=30000'
-    }
