@@ -123,11 +123,11 @@ export default function LetterArchiveView({
       {!isLoading && displayedLetters.length > 0 && (
         <div className="space-y-4">
           {displayedLetters.map((letter) => (
-            <GlassmorphicCard
-              key={letter.id}
-              className="p-5 hover:bg-slate-700/40 transition cursor-pointer group border-l-4 border-l-purple-500"
-              onClick={() => onLetterClick(letter)}
-            >
+          <div
+            key={letter.id}
+            className="p-5 hover:bg-slate-700/40 transition cursor-pointer group border-l-4 border-l-purple-500 rounded-xl bg-slate-700/20 border border-purple-500/20 backdrop-blur-sm"
+            onClick={() => onLetterClick(letter)}
+          >
               <div className="flex items-start justify-between gap-4">
                 <div className="flex-1">
                   <div className="flex items-center gap-3 mb-2">
@@ -204,7 +204,7 @@ export default function LetterArchiveView({
                   </div>
                 )}
               </div>
-            </GlassmorphicCard>
+            </div>
           ))}
         </div>
       )}

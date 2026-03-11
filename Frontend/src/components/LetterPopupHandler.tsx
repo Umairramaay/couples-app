@@ -3,7 +3,6 @@ import { useLocation } from 'react-router-dom';
 import { useUnreadLetterPopups, useMarkLetterAsRead } from '../hooks/useLetter';
 import { useToast } from '../context/ToastContext';
 import LetterPopupModal from './LetterPopupModal';
-import type { Letter } from '../types/auth';
 
 /**
  * LetterPopupHandler Component
@@ -15,13 +14,13 @@ export default function LetterPopupHandler() {
   const location = useLocation();
   const { addToast } = useToast();
   const { data: unreadPopups = [], isLoading, refetch, error } = useUnreadLetterPopups();
-  const { mutate: markAsRead, isPending: isMarkingRead } = useMarkLetterAsRead();
+  const { mutate: markAsRead } = useMarkLetterAsRead();
 
   const [currentPopupIndex, setCurrentPopupIndex] = useState(0);
   const [isReadLater, setIsReadLater] = useState(false);
   const [hasCheckedOnMount, setHasCheckedOnMount] = useState(false);
   const [showConfirmation, setShowConfirmation] = useState(false);
-  const confirmationTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const confirmationTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Filter out read letters
   const pendingPopups = unreadPopups.filter(letter => !letter.is_read);
@@ -111,10 +110,6 @@ export default function LetterPopupHandler() {
         addToast(errorMsg, 'error');
       },
     });
-  };
-
-  const handleReadLater = () => {
-    setIsReadLater(true);
   };
 
   // Reset index when unread popups change
