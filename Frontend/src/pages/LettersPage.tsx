@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import {
   useSendLetter,
-  useMarkLetterAsRead,
   useArchiveLetter,
   useSentOneTimeLetters,
   useCoupleLetterArchive,
@@ -13,7 +12,7 @@ import { useToast } from '../context/ToastContext';
 import LetterComposeForm from '../components/LetterComposeForm';
 import LetterArchiveView from '../components/LetterArchiveView';
 import LetterDetailView from '../components/LetterDetailView';
-import { Button, GlassmorphicCard, SectionHeader, EmptyState } from '../components/shared-components';
+import { Button, GlassmorphicCard, SectionHeader } from '../components/shared-components';
 import { componentStyles } from '../styles/tailwind-utils';
 import type { CreateLetterRequest, Letter } from '../types/auth';
 
@@ -30,7 +29,6 @@ export default function LettersPage() {
 
   // Mutations
   const { mutate: sendLetter, isPending: sendingLetter } = useSendLetter();
-  const { mutate: markAsRead, isPending: markingAsRead } = useMarkLetterAsRead();
   const { mutate: archiveLetter, isPending: archivingLetter } = useArchiveLetter();
 
   // State
@@ -82,19 +80,6 @@ export default function LettersPage() {
     setViewMode('detail');
   };
 
-  const handleMarkAsRead = (letterId: string) => {
-    markAsRead(letterId, {
-      onSuccess: () => {
-        addToast('✓ Letter marked as read', 'success');
-        setViewMode('browse');
-        setSelectedLetterId(null);
-      },
-      onError: () => {
-        addToast('Failed to mark letter as read', 'error');
-      },
-    });
-  };
-
   const handleArchiveLetter = (letterId: string) => {
     archiveLetter(letterId, {
       onSuccess: () => {
@@ -110,7 +95,7 @@ export default function LettersPage() {
     });
   };
 
-  const handleReply = (recipientId: number) => {
+  const handleReply = () => {
     setViewMode('compose');
   };
 
@@ -186,7 +171,7 @@ export default function LettersPage() {
         {viewMode === 'detail' && (
           <GlassmorphicCard className="p-8">
             <LetterDetailView
-              letter={selectedLetter}
+              letter={selectedLetter || null}
               isLoading={loadingDetail}
               onClose={() => {
                 setViewMode('browse');
