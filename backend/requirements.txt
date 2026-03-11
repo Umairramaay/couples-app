@@ -25,6 +25,7 @@ python-dotenv==1.2.1
 
 # Database (Production)
 psycopg2-binary==2.9.9
+dj-database-url==2.1.0
 
 # Async Tasks (Optional)
 celery==5.3.4
