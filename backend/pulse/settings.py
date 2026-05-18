@@ -34,8 +34,7 @@ ALLOWED_HOSTS = [
     "localhost",
     "127.0.0.1",
     "0.0.0.0",
-    "*.railway.app",
-    "*.up.railway.app",
+    "*"
 ]
 # Add hosts from ALLOWED_HOSTS env var if provided
 env_hosts = os.getenv("ALLOWED_HOSTS", "").strip()
@@ -144,20 +143,31 @@ SIMPLE_JWT = {
     "UPDATE_LAST_LOGIN": True,
 }
 
+# DATABASES = {
+#     "default": {
+#         "ENGINE": "django.db.backends.postgresql",
+#         "NAME": os.getenv("PGDATABASE", os.getenv("DB_NAME", "couples_db")),
+#         "USER": os.getenv("PGUSER", os.getenv("DB_USER", "couples_user")),
+#         "PASSWORD": os.getenv("PGPASSWORD", os.getenv("DB_PASSWORD", "couples_password_123")),
+#         "HOST": os.getenv("PGHOST", os.getenv("DB_HOST", "127.0.0.1")),
+#         "PORT": os.getenv("PGPORT", os.getenv("DB_PORT", "5432")),
+#         "CONN_MAX_AGE": 600,
+#         "CONN_HEALTH_CHECKS": True,
+#         "OPTIONS": {
+#             "connect_timeout": 10,
+#             "sslmode": "require" if not DEBUG else "prefer",
+#         } if not DEBUG else {},
+#     }
+# }
+
 DATABASES = {
     "default": {
         "ENGINE": "django.db.backends.postgresql",
-        "NAME": os.getenv("PGDATABASE", os.getenv("DB_NAME", "couples_db")),
-        "USER": os.getenv("PGUSER", os.getenv("DB_USER", "couples_user")),
-        "PASSWORD": os.getenv("PGPASSWORD", os.getenv("DB_PASSWORD", "couples_password_123")),
-        "HOST": os.getenv("PGHOST", os.getenv("DB_HOST", "127.0.0.1")),
-        "PORT": os.getenv("PGPORT", os.getenv("DB_PORT", "5432")),
-        "CONN_MAX_AGE": 600,
-        "CONN_HEALTH_CHECKS": True,
-        "OPTIONS": {
-            "connect_timeout": 10,
-            "sslmode": "require" if not DEBUG else "prefer",
-        } if not DEBUG else {},
+        "NAME": os.getenv("DB_NAME"),
+        "USER": os.getenv("DB_USER"),
+        "PASSWORD": os.getenv("DB_PASSWORD"),
+        "HOST": os.getenv("DB_HOST"),
+        "PORT": os.getenv("DB_PORT"),
     }
 }
 

@@ -1,0 +1,154 @@
+version: "3.9"
+
+# Unified docker-compose configuration for all environments
+# Environment is set via ENVIRONMENT variable in .env (development/production)
+# 
+# Usage:
+#   Development:  docker-compose up -d
+#   Production:   ENVIRONMENT=production docker-compose up -d
+#
+# All configuration comes from .env file
+
+services:
+  # PostgreSQL Database
+  db:
+    image: postgres:16-alpine
+    container_name: couples-db
+    environment:
+      POSTGRES_DB: ${DB_NAME:-couples_db}
+      POSTGRES_USER: ${DB_USER:-couples_user}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-couples_password_123}
+      POSTGRES_INITDB_ARGS: "--encoding=UTF8"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    ports:
+      - "${DB_PORT_EXPOSE:-5433}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-couples_user}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    networks:
+      - couples-network
+    restart: ${RESTART_POLICY:-unless-stopped}
+    deploy:
+      resources:
+        limits:
+          cpus: "${DB_CPUS_LIMIT:-2}"
+          memory: ${DB_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: "${DB_CPUS_RESERVE:-1}"
+          memory: ${DB_MEMORY_RESERVE:-512M}
+
+  # Django Backend API
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+      target: ${ENVIRONMENT:-development}
+      args:
+        - ENVIRONMENT=${ENVIRONMENT:-development}
+    container_name: couples-backend
+    env_file:
+      - .env
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - PYTHONUNBUFFERED=1
+      - DEBUG=${DEBUG:-True}
+    volumes:
+      # Development: mount code for hot reload
+      # Production: no volumes
+      - ${BACKEND_VOLUMES:-./backend:/app}
+      - backend_static:/app/staticfiles
+    ports:
+      - "${BACKEND_PORT:-8000}:8000"
+    depends_on:
+      db:
+        condition: service_healthy
+    networks:
+      - couples-network
+    restart: ${RESTART_POLICY:-unless-stopped}
+    # Development: use runserver, Production: use gunicorn
+    command: >
+      ${BACKEND_COMMAND:-sh -c "python manage.py migrate && 
+      python manage.py createsuperuser --no-input 2>/dev/null || true &&
+      python manage.py runserver 0.0.0.0:8000"}
+    deploy:
+      resources:
+        limits:
+          cpus: "${BACKEND_CPUS_LIMIT:-2}"
+          memory: ${BACKEND_MEMORY_LIMIT:-1G}
+        reservations:
+          cpus: "${BACKEND_CPUS_RESERVE:-1}"
+          memory: ${BACKEND_MEMORY_RESERVE:-512M}
+
+  # React Frontend
+  frontend:
+    build:
+      context: ./Frontend
+      dockerfile: Dockerfile
+      target: ${ENVIRONMENT:-development}
+      args:
+        - ENVIRONMENT=${ENVIRONMENT:-development}
+    container_name: couples-frontend
+    environment:
+      - NODE_ENV=${ENVIRONMENT:-development}
+      - VITE_API_URL=${VITE_API_URL:-http://localhost:8000/api}
+    volumes:
+      # Development: mount source code for hot reload, but exclude node_modules
+      # Production: no code volumes (use built app in production)
+      - ./Frontend:/app:cached
+      - frontend_node_modules:/app/node_modules
+    ports:
+      - "${FRONTEND_PORT:-5173}:5173"
+    command: ${FRONTEND_COMMAND:-npm run dev -- --host 0.0.0.0}
+    networks:
+      - couples-network
+    restart: ${RESTART_POLICY:-unless-stopped}
+    deploy:
+      resources:
+        limits:
+          cpus: "${FRONTEND_CPUS_LIMIT:-1}"
+          memory: ${FRONTEND_MEMORY_LIMIT:-512M}
+        reservations:
+          cpus: "${FRONTEND_CPUS_RESERVE:-0.5}"
+          memory: ${FRONTEND_MEMORY_RESERVE:-256M}
+
+  # Optional: PgAdmin for database management (development only)
+  pgadmin:
+    image: dpage/pgadmin4:latest
+    container_name: couples-pgadmin
+    environment:
+      PGADMIN_DEFAULT_EMAIL: admin@example.com
+      PGADMIN_DEFAULT_PASSWORD: admin
+      PGADMIN_CONFIG_PROXY_X_FOR_COUNT: 1
+      PGADMIN_CONFIG_PROXY_X_PROTO_COUNT: 1
+      PGADMIN_CONFIG_COOKIE_DEFAULT_SECURE: 'False'
+      PGADMIN_CONFIG_GUNICORN_THREAD_COUNT: 25
+      PGADMIN_CONFIG_CONSOLE_LOG_LEVEL: 10
+      PGADMIN_CONFIG_PRELOAD_DASHBOARDS: 'False'
+      PGADMIN_CONFIG_ENHANCED_COOKIE_PROTECTION: 'False'
+      PGADMIN_CONFIG_COOKIE_SAMESITE: '"Lax"'
+    ports:
+      - "5050:80"
+    depends_on:
+      - db
+    networks:
+      - couples-network
+    volumes:
+      - pgadmin_data:/var/lib/pgadmin
+    restart: ${RESTART_POLICY:-unless-stopped}
+    profiles:
+      - dev
+    # Only run in development: docker-compose --profile dev up -d
+
+volumes:
+  postgres_data:
+  backend_static:
+  pgadmin_data:
+  frontend_node_modules:
+
+networks:
+  couples-network:
+    driver: bridge
