@@ -235,10 +235,13 @@ cors_origins = [
     "https://*.up.railway.app",
 ]
 env_cors = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
-if env_cors:
-    cors_origins.extend([origin.strip() for origin in env_cors.split(",")])
+if env_cors == "*":
+    CORS_ALLOW_ALL_ORIGINS = True
+else:
+    if env_cors:
+        cors_origins.extend([origin.strip() for origin in env_cors.split(",")])
+    CORS_ALLOWED_ORIGINS = cors_origins
 
-CORS_ALLOWED_ORIGINS = cors_origins
 CORS_ALLOW_CREDENTIALS = True
 
 # ============================================

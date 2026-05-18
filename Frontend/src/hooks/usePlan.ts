@@ -1,10 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { planService } from '../services/planService';
 import type {
-  WishlistItem,
   CreateWishlistRequest,
   UpdateWishlistRequest,
-  PlannedDate,
   CreatePlannedDateRequest,
   UpdatePlannedDateRequest,
 } from '../types/auth';

@@ -2,8 +2,6 @@ import { useState } from 'react';
 import {
   Button,
   Input,
-  GlassmorphicCard,
-  LoadingSpinner,
 } from './shared-components';
 import type {
   CreateLetterRequest,

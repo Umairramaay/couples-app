@@ -35,7 +35,6 @@ services:
       PYTHONUNBUFFERED: 1
       DEBUG: ${DEBUG}
     volumes:
-      - ./backend:/app
       - backend_static:/app/staticfiles
     ports:
       - "8000:8000"
@@ -49,7 +48,7 @@ services:
       sh -c "
       python manage.py migrate &&
       python manage.py shell < create_superuser.py &&
-      gunicorn config.wsgi:application --bind 0.0.0.0:8000
+      gunicorn pulse.wsgi:application --bind 0.0.0.0:8000
       "
 
 
@@ -63,11 +62,10 @@ services:
       NODE_ENV: production
       NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL}
     ports:
-      - "3000:3000"
+      - "3000:80"
     networks:
       - couples-network
     restart: unless-stopped
-    command: npm run start
 
   pgadmin:
     image: dpage/pgadmin4:latest

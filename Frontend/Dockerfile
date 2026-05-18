@@ -19,8 +19,8 @@ WORKDIR /app
 
 COPY package*.json ./
 
-# Install dependencies (production only)
-RUN npm install --omit=dev
+# Install all dependencies (devDependencies needed for tsc + vite build)
+RUN npm install
 
 COPY . .
 

@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useRegister, useCountryCodes } from '../hooks/useAuth';
 import { CountrySelector } from '../components/CountrySelector';
@@ -6,7 +6,7 @@ import type { CountryCode, ApiError } from '../types/auth';
 
 export default function RegisterPage() {
   const navigate = useNavigate();
-  const { mutate: register, isPending, error: apiError } = useRegister();
+  const { mutate: register, isPending } = useRegister();
   const { data: countryCodes, isLoading: loadingCodes } = useCountryCodes();
 
   const [formData, setFormData] = useState({

@@ -1,6 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { letterService } from '../services/letterService';
-import type { Letter, CreateLetterRequest } from '../types/auth';
+import type { CreateLetterRequest } from '../types/auth';
 
 // ==================== Letter Queries ====================
 
