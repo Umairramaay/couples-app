@@ -65,7 +65,7 @@ export function Navbar() {
             <div className="flex items-center space-x-2">
               <span className="text-white text-sm">{user.username}</span>
               {couple && (
-                <span className="bg-white bg-opacity-20 text-white px-2 py-1 rounded text-xs">
+                <span className="bg-white bg-opacity-90 text-purple-700 px-2 py-1 rounded text-xs font-medium">
                   💑 {couple.user_b?.username || couple.user_a?.username || 'Coupled'}
                 </span>
               )}
