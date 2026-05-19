@@ -1,5 +1,8 @@
 import os
 import requests
+import logging
+
+logger = logging.getLogger(__name__)
 
 TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
 _BASE_URL = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}'
@@ -19,7 +22,35 @@ def send_message(chat_id, text):
 
 
 def notify_partner(couple, actor, message):
-    """Send a Telegram message to the partner of `actor` in the given couple."""
     partner = couple.other_user(actor)
     if partner and partner.telegram_chat_id:
         send_message(partner.telegram_chat_id, message)
+
+
+def handle_update(update):
+    """Process a single Telegram update — shared by webhook and polling."""
+    from django.contrib.auth import get_user_model
+    User = get_user_model()
+
+    message = update.get('message') or update.get('edited_message')
+    if not message:
+        return
+
+    chat_id = message['chat']['id']
+    text = message.get('text', '').strip()
+
+    if text.startswith('/start'):
+        send_message(
+            chat_id,
+            'Hi! To receive notifications, send:\n\n'
+            '<code>/connect your_app_username</code>',
+        )
+    elif text.startswith('/connect '):
+        username = text.split(' ', 1)[1].strip()
+        try:
+            user = User.objects.get(username=username)
+            user.telegram_chat_id = str(chat_id)
+            user.save(update_fields=['telegram_chat_id'])
+            send_message(chat_id, f'✅ Linked! You will now receive notifications, {user.username}.')
+        except User.DoesNotExist:
+            send_message(chat_id, '❌ Username not found. Check your app username and try again.')
