@@ -1,3 +1,6 @@
+# HTTP
+requests==2.31.0
+
 # Django & REST Framework
 Django==4.2.28
 djangorestframework==3.14.0

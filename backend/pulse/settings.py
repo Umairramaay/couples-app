@@ -76,6 +76,7 @@ INSTALLED_APPS = [
     "couples",
     "plans",
     "chat",
+    "notifications",
 ]
 
 # Conditionally add Channels if enabled
@@ -231,8 +232,6 @@ DEFAULT_AUTO_FIELD = 'django.db.models.BigAutoField'
 cors_origins = [
     "http://localhost:5173",
     "http://127.0.0.1:5173",
-    "https://*.railway.app",
-    "https://*.up.railway.app",
 ]
 env_cors = os.getenv("CORS_ALLOWED_ORIGINS", "").strip()
 if env_cors == "*":
@@ -244,11 +243,7 @@ else:
 
 CORS_ALLOW_CREDENTIALS = True
 
-# ============================================
-# PRODUCTION & RAILWAY SETTINGS
-# ============================================
-
-# Logging configuration for production
+# Logging configuration
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -275,17 +270,11 @@ LOGGING = {
     'loggers': {
         'django': {
             'handlers': ['console'],
-            'level': 'INFO' if not DEBUG else 'DEBUG',
+            'level': 'INFO',
             'propagate': False,
         },
     },
 }
-
-# Railway-specific settings
-# Trust X-Forwarded-For header for correct client IP
-SECURE_PROXY_SSL_HEADER = ('HTTP_X_FORWARDED_FOR', '*.railway.app')
-USE_X_FORWARDED_HOST = True
-USE_X_FORWARDED_PORT = True
 
 # Static file optimization
 STATIC_URL = '/static/'

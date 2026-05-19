@@ -1,0 +1,57 @@
+from django.db.models.signals import post_save
+from django.dispatch import receiver
+
+from plans.models import WishlistItem, PlannedDate
+from couples.models import Letter
+from .telegram import notify_partner
+
+
+@receiver(post_save, sender=WishlistItem)
+def wishlist_created(sender, instance, created, **kwargs):
+    if not created or instance.scope != 'couple' or not instance.couple:
+        return
+    notify_partner(
+        couple=instance.couple,
+        actor=instance.created_by,
+        message=(
+            f'✨ <b>{instance.created_by.username}</b> added '
+            f'<b>{instance.title}</b> to your couple wishlist!'
+        ),
+    )
+
+
+@receiver(post_save, sender=PlannedDate)
+def date_planned(sender, instance, created, **kwargs):
+    if not created or instance.scope != 'couple' or not instance.couple:
+        return
+
+    title = ''
+    if instance.activity_catalog:
+        title = instance.activity_catalog.title
+    elif instance.wishlist_item:
+        title = instance.wishlist_item.title
+
+    date_str = instance.scheduled_at.strftime('%b %d, %Y') if instance.scheduled_at else 'a date'
+    message = f'📅 <b>{instance.created_by.username}</b> planned a date for <b>{date_str}</b>'
+    if title:
+        message += f' — {title}'
+    message += '!'
+
+    notify_partner(
+        couple=instance.couple,
+        actor=instance.created_by,
+        message=message,
+    )
+
+
+@receiver(post_save, sender=Letter)
+def letter_sent(sender, instance, created, **kwargs):
+    if not created or not instance.recipient.telegram_chat_id:
+        return
+
+    sender_name = 'Someone' if instance.is_anonymous else instance.sender.username
+    from notifications.telegram import send_message
+    send_message(
+        instance.recipient.telegram_chat_id,
+        f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',
+    )

@@ -21,6 +21,8 @@ class User(AbstractUser):
         help_text="Phone number in local format without country code",
     )
 
+    telegram_chat_id = models.CharField(max_length=50, blank=True, null=True)
+
     REQUIRED_FIELDS = ["email", "country_code", "phone_number"]
 
     def __str__(self):
