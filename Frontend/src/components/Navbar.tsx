@@ -25,6 +25,12 @@ export function Navbar() {
     });
   };
 
+  const partnerName = couple
+    ? user.id === couple.user_a?.id
+      ? couple.user_b?.username
+      : couple.user_a?.username
+    : null;
+
   const navItems = [
     { label: 'Home', href: '/home' },
     { label: 'Wishlist', href: '/wishlist' },
@@ -64,9 +70,9 @@ export function Navbar() {
           <div className="hidden md:flex items-center space-x-4">
             <div className="flex items-center space-x-2">
               <span className="text-white text-sm">{user.username}</span>
-              {couple && (
+              {partnerName && (
                 <span className="bg-white bg-opacity-90 text-purple-700 px-2 py-1 rounded text-xs font-medium">
-                  💑 {couple.user_b?.username || couple.user_a?.username || 'Coupled'}
+                  💑 {partnerName}
                 </span>
               )}
             </div>
@@ -80,9 +86,9 @@ export function Navbar() {
 
           {/* Mobile menu button */}
           <div className="md:hidden flex items-center space-x-2">
-            {couple && (
-              <span className="bg-white bg-opacity-20 text-white px-2 py-1 rounded text-xs">
-                💑
+            {partnerName && (
+              <span className="bg-white bg-opacity-90 text-purple-700 px-2 py-1 rounded text-xs font-medium">
+                💑 {partnerName}
               </span>
             )}
             <button
