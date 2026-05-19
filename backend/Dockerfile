@@ -1,75 +1,43 @@
-# Multi-stage build for Django backend - MVP Simplified
-# Stage 1: Development
-FROM python:3.11-slim as development
+FROM python:3.11-slim AS production
 
 WORKDIR /app
 
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    postgresql-client \
+# Install only runtime deps; remove apt cache in same layer to keep image small
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    curl \
     && rm -rf /var/lib/apt/lists/*
 
-# Copy requirements
+# Install Python deps in a separate layer for better caching
+# gcc needed only during pip install, so install + remove in one layer
 COPY requirements.txt .
-
-# Install Python dependencies
-RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
-
-# Copy application code
-COPY . .
-
-# Expose port
-EXPOSE 8000
-
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
-    CMD curl -f http://localhost:8000/health/ || exit 1
-
-# Default command for development (using Django runserver)
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
-
-
-# Stage 2: Production
-FROM python:3.11-slim as production
-
-WORKDIR /app
-
-# Install system dependencies
-RUN apt-get update && apt-get install -y \
-    gcc \
-    postgresql-client \
-    curl \
+RUN apt-get update && apt-get install -y --no-install-recommends gcc \
+    && pip install --upgrade pip --no-cache-dir \
+    && pip install -r requirements.txt --no-cache-dir \
+    && apt-get purge -y gcc \
+    && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
 # Create non-root user
 RUN useradd -m -u 1000 appuser
 
-# Copy requirements
-COPY requirements.txt .
-
-# Install Python dependencies
-RUN pip install --upgrade pip && \
-    pip install -r requirements.txt
-
-# Copy application code and entrypoint
+# Copy app code and entrypoint
 COPY --chown=appuser:appuser . .
-COPY --chown=appuser:appuser docker/entrypoint.sh /app/
-
-# Make entrypoint executable
+COPY --chown=appuser:appuser docker/entrypoint.sh /app/entrypoint.sh
 RUN chmod +x /app/entrypoint.sh
 
-# Switch to non-root user
 USER appuser
 
-# Expose port
 EXPOSE 8000
 
-# Health check
-HEALTHCHECK --interval=30s --timeout=10s --start-period=5s --retries=3 \
+HEALTHCHECK --interval=30s --timeout=10s --start-period=30s --retries=3 \
     CMD curl -f http://localhost:8000/health/ || exit 1
 
-# Use entrypoint for superuser creation and migrations
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["gunicorn", "pulse.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "4"]
+# 1 worker + 2 threads: safe for 256MB; avoids the per-worker memory overhead of multiple processes
+CMD ["gunicorn", "pulse.wsgi:application", \
+     "--bind", "0.0.0.0:8000", \
+     "--workers", "1", \
+     "--threads", "2", \
+     "--timeout", "60", \
+     "--max-requests", "1000", \
+     "--max-requests-jitter", "100"]

@@ -262,3 +262,13 @@ For issues or questions:
 4. Ensure Docker Desktop is running
 5. Try a full restart: `docker-compose down && docker-compose up -d --build`
 
+
+
+# Normal startup (no pgAdmin):
+docker compose up -d
+
+# Start pgAdmin when you need it:
+docker compose --profile dev up -d pgadmin
+
+# Stop it when done:
+docker compose --profile dev stop pgadmin
