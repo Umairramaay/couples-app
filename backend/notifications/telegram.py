@@ -8,23 +8,39 @@ TELEGRAM_TOKEN = os.getenv('TELEGRAM_TOKEN')
 _BASE_URL = f'https://api.telegram.org/bot{TELEGRAM_TOKEN}'
 
 
-def send_message(chat_id, text):
+def send_message(chat_id, text, recipient=None):
+    from notifications.models import TelegramNotification
+
     if not chat_id or not TELEGRAM_TOKEN:
         return
+
+    error = ''
+    success = False
     try:
-        requests.post(
+        resp = requests.post(
             f'{_BASE_URL}/sendMessage',
             json={'chat_id': chat_id, 'text': text, 'parse_mode': 'HTML'},
             timeout=5,
         )
-    except Exception:
-        pass
+        success = resp.ok
+        if not resp.ok:
+            error = resp.text[:255]
+    except Exception as e:
+        error = str(e)[:255]
+
+    TelegramNotification.objects.create(
+        recipient=recipient,
+        chat_id=str(chat_id),
+        message=text,
+        success=success,
+        error=error,
+    )
 
 
 def notify_partner(couple, actor, message):
     partner = couple.other_user(actor)
     if partner and partner.telegram_chat_id:
-        send_message(partner.telegram_chat_id, message)
+        send_message(partner.telegram_chat_id, message, recipient=partner)
 
 
 def handle_update(update):
