@@ -12,17 +12,19 @@ export function useAllLetters() {
   });
 }
 
-export function useUnreadLetterPopups() {
+export function useUnreadLetterPopups(options?: { enabled?: boolean }) {
+  const enabled = options?.enabled ?? true;
+
   const query = useQuery({
     queryKey: ['letters', 'unread_popups'],
     queryFn: () => letterService.getUnreadPopups(),
-    staleTime: 5 * 1000, // 5 seconds to encourage more frequent refetches
-    refetchOnWindowFocus: true, // Refetch when window comes into focus
-    refetchOnMount: true, // Always refetch when component mounts
-    refetchInterval: 5 * 1000, // Poll every 5 seconds for faster real-time updates
+    enabled,
+    staleTime: 5 * 1000,
+    refetchOnWindowFocus: enabled,
+    refetchOnMount: enabled,
+    refetchInterval: enabled ? 5 * 1000 : false,
   });
 
-  // Log any errors
   if (query.error) {
     console.error('❌ Error fetching unread popups:', query.error);
   }

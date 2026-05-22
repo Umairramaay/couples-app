@@ -1,5 +1,16 @@
 from django.contrib import admin
-from .models import TelegramNotification
+from .models import NotificationSettings, TelegramNotification
+
+
+@admin.register(NotificationSettings)
+class NotificationSettingsAdmin(admin.ModelAdmin):
+    fields = ('wishlist_notifications', 'date_notifications', 'letter_notifications')
+
+    def has_add_permission(self, request):
+        return not NotificationSettings.objects.exists()
+
+    def has_delete_permission(self, request, obj=None):
+        return False
 
 
 @admin.register(TelegramNotification)

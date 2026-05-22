@@ -1,41 +1,27 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { useLogin } from '../hooks/useAuth';
+import { tokens } from '../styles/tokens';
 
 export default function LoginPage() {
   const navigate = useNavigate();
   const { mutate: login, isPending, error } = useLogin();
 
-  const [formData, setFormData] = useState({
-    username: '',
-    password: '',
-  });
-
+  const [formData, setFormData] = useState({ username: '', password: '' });
   const [validationError, setValidationError] = useState<string | null>(null);
 
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({
-      ...prev,
-      [name]: value,
-    }));
+    setFormData((prev) => ({ ...prev, [e.target.name]: e.target.value }));
     setValidationError(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
-    setValidationError(null);
-
     if (!formData.username || !formData.password) {
       setValidationError('Username and password are required');
       return;
     }
-
-    login(formData, {
-      onSuccess: () => {
-        navigate('/home');
-      },
-    });
+    login(formData, { onSuccess: () => navigate('/home') });
   };
 
   const errorMessage =
@@ -44,105 +30,149 @@ export default function LoginPage() {
     (error && (error as any)?.message);
 
   return (
-    <div className="min-h-screen bg-linear-to-br from-slate-900 via-purple-900 to-slate-900 flex items-center justify-center px-4 relative overflow-hidden">
-      {/* Animated gradient orbs */}
-      <div className="absolute top-10 left-10 w-80 h-80 bg-linear-to-br from-pink-500/30 to-purple-500/30 rounded-full blur-3xl animate-pulse"></div>
-      <div className="absolute bottom-10 right-10 w-80 h-80 bg-linear-to-br from-purple-500/30 to-pink-500/30 rounded-full blur-3xl animate-pulse delay-1000"></div>
-
-      <div className="w-full max-w-md z-10">
-        {/* Header */}
-        <div className="text-center mb-8">
-          <div className="inline-block mb-6 p-4 bg-linear-to-r from-pink-500/20 to-purple-500/20 rounded-full backdrop-blur-md border border-pink-500/30">
-            <span className="text-5xl animate-bounce">💑</span>
+    <div
+      style={{
+        minHeight: '100vh',
+        background: tokens.paper,
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'center',
+        padding: '24px 16px',
+        fontFamily: tokens.sans,
+      }}
+    >
+      <div style={{ width: '100%', maxWidth: 380 }}>
+        {/* wordmark */}
+        <div style={{ textAlign: 'center', marginBottom: 40 }}>
+          <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 2, fontFamily: tokens.serif }}>
+            <span style={{ fontSize: 36, color: tokens.ink, fontWeight: 500, letterSpacing: -0.5 }}>Romance</span>
+            <span style={{ fontSize: 36, fontStyle: 'italic', fontWeight: 400, color: tokens.couple, letterSpacing: -0.5 }}>.</span>
           </div>
-          <h1 className="text-5xl font-bold bg-linear-to-r from-pink-400 via-purple-400 to-pink-400 bg-clip-text text-transparent mb-2">
-            Couples
-          </h1>
-          <p className="text-gray-300 text-sm tracking-wide">Plan & celebrate your love story</p>
+          <div style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink3, marginTop: 6 }}>
+            Plan your love story together.
+          </div>
         </div>
 
-        {/* Form Card with glassmorphism */}
-        <div className="relative bg-slate-800/40 backdrop-blur-2xl rounded-3xl border border-purple-500/30 shadow-2xl p-8 space-y-6">
-          {/* Shine effect */}
-          <div className="absolute inset-0 bg-linear-to-br from-white/10 to-transparent rounded-3xl opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none"></div>
-
+        {/* form card */}
+        <div
+          style={{
+            background: tokens.surface,
+            border: `1px solid ${tokens.ruleSoft}`,
+            borderRadius: 10,
+            padding: '32px 28px',
+          }}
+        >
           {errorMessage && (
-            <div className="p-4 bg-linear-to-r from-red-500/20 to-pink-500/20 border border-red-500/50 rounded-xl text-red-200 text-sm backdrop-blur-sm flex items-start gap-3 relative z-10">
-              <span className="text-lg mt-0.5">✕</span>
-              <span>{errorMessage}</span>
+            <div
+              style={{
+                padding: '10px 14px',
+                background: tokens.coupleSoft,
+                border: `1px solid ${tokens.couple}44`,
+                borderRadius: 6,
+                color: tokens.couple,
+                fontFamily: tokens.sans,
+                fontSize: 13,
+                marginBottom: 20,
+              }}
+            >
+              {errorMessage}
             </div>
           )}
 
-          <form onSubmit={handleSubmit} className="space-y-5 relative z-10">
-            <div className="relative">
-              <label className="block text-gray-200 text-sm font-semibold mb-2 ml-1">
-                Username or Email
+          <form onSubmit={handleSubmit} style={{ display: 'flex', flexDirection: 'column', gap: 16 }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontFamily: tokens.sans, fontSize: 11, fontWeight: 500, color: tokens.ink3, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Username
               </label>
               <input
                 type="text"
                 name="username"
                 value={formData.username}
                 onChange={handleChange}
-                placeholder="john_doe or john@example.com"
-                className="w-full px-5 py-3.5 bg-slate-700/50 text-white rounded-xl border border-purple-500/30 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/30 focus:outline-none transition backdrop-blur-sm placeholder-gray-500 font-medium"
+                placeholder="your_username"
+                autoComplete="username"
+                style={inputStyle}
               />
             </div>
 
-            <div className="relative">
-              <label className="block text-gray-200 text-sm font-semibold mb-2 ml-1">Password</label>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 6 }}>
+              <label style={{ fontFamily: tokens.sans, fontSize: 11, fontWeight: 500, color: tokens.ink3, textTransform: 'uppercase', letterSpacing: 0.5 }}>
+                Password
+              </label>
               <input
                 type="password"
                 name="password"
                 value={formData.password}
                 onChange={handleChange}
                 placeholder="••••••••"
-                className="w-full px-5 py-3.5 bg-slate-700/50 text-white rounded-xl border border-purple-500/30 focus:border-pink-500 focus:ring-2 focus:ring-pink-500/30 focus:outline-none transition backdrop-blur-sm placeholder-gray-500 font-medium"
+                autoComplete="current-password"
+                style={inputStyle}
               />
             </div>
 
             <button
               type="submit"
               disabled={isPending}
-              className="w-full mt-8 bg-linear-to-r from-pink-500 to-purple-600 hover:from-pink-600 hover:to-purple-700 disabled:from-gray-500 disabled:to-gray-600 text-white font-bold py-3.5 rounded-xl transition transform hover:scale-[1.02] disabled:scale-100 shadow-lg hover:shadow-xl active:scale-95 flex items-center justify-center gap-2"
+              style={{
+                marginTop: 8,
+                background: tokens.couple,
+                color: tokens.paper,
+                border: 'none',
+                borderRadius: 6,
+                padding: '12px 18px',
+                fontFamily: tokens.sans,
+                fontSize: 14,
+                fontWeight: 500,
+                cursor: isPending ? 'not-allowed' : 'pointer',
+                opacity: isPending ? 0.6 : 1,
+                transition: 'opacity 120ms ease',
+              }}
             >
-              {isPending ? (
-                <>
-                  <span className="w-5 h-5 border-2 border-white/30 border-t-white rounded-full animate-spin"></span>
-                  <span>Signing In...</span>
-                </>
-              ) : (
-                <>
-                  <span>Sign In</span>
-                  <span>→</span>
-                </>
-              )}
+              {isPending ? 'Signing in…' : 'Sign in'}
             </button>
           </form>
 
-          {/* Divider with text */}
-          <div className="relative my-8 z-10">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full h-px bg-linear-to-r from-purple-500/0 via-purple-500/30 to-purple-500/0"></div>
-            </div>
-            <div className="relative flex justify-center">
-              <span className="px-3 bg-slate-800/80 text-gray-400 text-xs uppercase tracking-widest">New Here?</span>
-            </div>
-          </div>
-
-          {/* Sign up button */}
-          <button
-            onClick={() => navigate('/register')}
-            className="w-full border-2 border-purple-500/50 hover:border-pink-500 text-gray-300 hover:text-white font-semibold py-3.5 rounded-xl transition backdrop-blur-sm hover:bg-purple-500/10 active:scale-95 relative z-10"
+          <div
+            style={{
+              marginTop: 20,
+              paddingTop: 20,
+              borderTop: `1px solid ${tokens.ruleSoft}`,
+              textAlign: 'center',
+            }}
           >
-            Create Account
-          </button>
+            <span style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink3 }}>No account? </span>
+            <button
+              onClick={() => navigate('/register')}
+              style={{
+                background: 'none',
+                border: 'none',
+                cursor: 'pointer',
+                fontFamily: tokens.sans,
+                fontSize: 13,
+                color: tokens.couple,
+                fontWeight: 500,
+                padding: 0,
+              }}
+            >
+              Create one
+            </button>
+          </div>
         </div>
-
-        {/* Footer text */}
-        <p className="text-gray-400 text-center mt-8 text-sm leading-relaxed">
-          Millions of couples planning their perfect moments together 💜
-        </p>
       </div>
     </div>
   );
 }
+
+const inputStyle: React.CSSProperties = {
+  width: '100%',
+  background: 'oklch(0.14 0.020 250)',
+  border: '1px solid oklch(0.26 0.018 250)',
+  borderRadius: 6,
+  padding: '10px 14px',
+  color: 'oklch(0.94 0.012 80)',
+  fontFamily: '"Instrument Sans", system-ui, sans-serif',
+  fontSize: 14,
+  outline: 'none',
+  boxSizing: 'border-box',
+  transition: 'border-color 120ms ease',
+};

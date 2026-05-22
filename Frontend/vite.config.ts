@@ -6,7 +6,6 @@ export default defineConfig({
   plugins: [react()],
   server: {
     allowedHosts: [
-      'cyan-windows-go.loca.lt',
       'localhost',
       '127.0.0.1',
     ],

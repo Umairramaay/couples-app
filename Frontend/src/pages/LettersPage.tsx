@@ -1,189 +1,175 @@
 import { useState } from 'react';
-import {
-  useSendLetter,
-  useArchiveLetter,
-  useSentOneTimeLetters,
-  useCoupleLetterArchive,
-  useLetterDetail,
-} from '../hooks/useLetter';
+import { tokens } from '../styles/tokens';
 import { useCurrentUser } from '../hooks/useAuth';
 import { useCurrentCouple } from '../hooks/useCouple';
+import {
+  useAllLetters,
+  useSendLetter,
+  useMarkLetterAsRead,
+  useArchiveLetter,
+} from '../hooks/useLetter';
 import { useToast } from '../context/ToastContext';
-import LetterComposeForm from '../components/LetterComposeForm';
-import LetterArchiveView from '../components/LetterArchiveView';
-import LetterDetailView from '../components/LetterDetailView';
-import { Button, GlassmorphicCard, SectionHeader } from '../components/shared-components';
-import { componentStyles } from '../styles/tailwind-utils';
-import type { CreateLetterRequest, Letter } from '../types/auth';
 
-type ViewMode = 'browse' | 'compose' | 'detail';
+import { SectionHead } from '../components/ui/SectionHead';
+import { SubTabs } from '../components/ui/SubTabs';
+import { Empty } from '../components/ui/Empty';
+import { Btn } from '../components/ui/Btn';
+import { Envelope } from '../components/Envelope';
+import { LetterViewer } from '../components/LetterViewer';
+import { ComposeLetter } from '../components/ComposeLetter';
+
+import type { Letter } from '../types/auth';
 
 export default function LettersPage() {
-  const { addToast } = useToast();
   const { data: user } = useCurrentUser();
   const { data: couple } = useCurrentCouple();
+  const { addToast } = useToast();
 
-  // Queries
-  const { data: sentLetters = [], isLoading: loadingSent } = useSentOneTimeLetters();
-  const { data: coupleArchive = [], isLoading: loadingArchive } = useCoupleLetterArchive();
+  const { data: letters = [], isLoading } = useAllLetters();
+  const { mutate: sendLetter, isPending: sending } = useSendLetter();
+  const { mutate: markAsRead } = useMarkLetterAsRead();
+  const { mutate: archiveLetter } = useArchiveLetter();
 
-  // Mutations
-  const { mutate: sendLetter, isPending: sendingLetter } = useSendLetter();
-  const { mutate: archiveLetter, isPending: archivingLetter } = useArchiveLetter();
+  const [mailboxTab, setMailboxTab] = useState<'inbox' | 'sent'>('inbox');
+  const [composing, setComposing] = useState(false);
+  const [openedLetter, setOpenedLetter] = useState<Letter | null>(null);
 
-  // State
-  const [viewMode, setViewMode] = useState<ViewMode>('browse');
-  const [selectedLetterId, setSelectedLetterId] = useState<string | null>(null);
-  const { data: selectedLetter, isLoading: loadingDetail } = useLetterDetail(selectedLetterId);
+  if (!user) return null;
 
-  const hasCouple = couple && couple.status === 'active';
+  const isLinked = couple?.status === 'active';
+  const partner = user && couple
+    ? user.id === couple.user_a?.id ? couple.user_b : couple.user_a
+    : null;
 
-  // Determine the recipient (the other user in the couple)
-  const otherUserId = user?.id === couple?.user_a?.id ? couple?.user_b?.id : couple?.user_a?.id;
-  const otherUserName = user?.id === couple?.user_a?.id ? couple?.user_b?.username : couple?.user_a?.username;
+  const inbox = letters.filter((l) => l.recipient === user.id);
+  const sent  = letters.filter((l) => l.sender  === user.id);
+  const list  = mailboxTab === 'inbox' ? inbox : sent;
 
-  const handleSendLetter = (letterData: CreateLetterRequest) => {
-    if (!user?.id) {
-      addToast('User not found', 'error');
+  const handleOpen = (letter: Letter) => {
+    setOpenedLetter(letter);
+    if (!letter.is_read && letter.recipient === user.id) {
+      markAsRead(letter.id, {
+        onError: () => addToast('Failed to mark as read', 'error'),
+      });
+    }
+  };
+
+  const handleSend = (data: any) => {
+    if (!couple?.id || !partner?.id) {
+      addToast('You need to be linked to send letters.', 'error');
       return;
     }
+    sendLetter(
+      { ...data, recipient: partner.id, couple: couple.id },
+      {
+        onSuccess: () => { setComposing(false); addToast('Letter sent.', 'success'); },
+        onError: (err: any) => {
+          const msg = err?.response?.data?.detail || err?.message || 'Failed to send letter';
+          addToast(msg, 'error');
+        },
+      }
+    );
+  };
 
-    if (!hasCouple) {
-      addToast('You must be in an active couple to send letters', 'error');
-      return;
-    }
-
-    // Ensure couple is set
-    const dataWithCouple = {
-      ...letterData,
-      couple: couple!.id,
-    };
-
-    sendLetter(dataWithCouple, {
-      onSuccess: () => {
-        addToast('💌 Letter sent successfully!', 'success');
-        setViewMode('browse');
-      },
-      onError: (error: any) => {
-        const errorMsg =
-          error?.response?.data?.detail ||
-          error?.response?.data?.non_field_errors?.[0] ||
-          error?.message ||
-          'Failed to send letter';
-        addToast(errorMsg, 'error');
-      },
+  const handleArchive = (id: string) => {
+    archiveLetter(id, {
+      onSuccess: () => { setOpenedLetter(null); addToast('Letter archived.', 'success'); },
+      onError: () => addToast('Failed to archive', 'error'),
     });
-  };
-
-  const handleLetterClick = (letter: Letter) => {
-    setSelectedLetterId(letter.id);
-    setViewMode('detail');
-  };
-
-  const handleArchiveLetter = (letterId: string) => {
-    archiveLetter(letterId, {
-      onSuccess: () => {
-        addToast('📦 Letter archived', 'success');
-        if (viewMode === 'detail') {
-          setViewMode('browse');
-          setSelectedLetterId(null);
-        }
-      },
-      onError: () => {
-        addToast('Failed to archive letter', 'error');
-      },
-    });
-  };
-
-  const handleReply = () => {
-    setViewMode('compose');
   };
 
   return (
-    <div className={componentStyles.pageWrapper}>
-      {/* Animated Background Orbs */}
-      <div className="fixed inset-0 overflow-hidden pointer-events-none">
-        <div className="absolute -top-40 -right-40 w-96 h-96 bg-pink-500/20 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute -bottom-40 -left-40 w-96 h-96 bg-purple-500/20 rounded-full blur-3xl animate-pulse" />
-        <div className="absolute top-1/2 left-1/2 w-80 h-80 bg-blue-500/10 rounded-full blur-3xl animate-pulse" />
-      </div>
-
-      <SectionHeader
-        title="💌 Love Letters"
-        subtitle="Send beautiful messages to your partner"
+    <div
+      style={{
+        background: tokens.paper,
+        minHeight: '100%',
+        padding: '32px 48px 80px',
+        maxWidth: 1100,
+        margin: '0 auto',
+      }}
+    >
+      <SectionHead
+        title="Letters"
+        as="h1"
+        size="lg"
+        action={
+          isLinked ? (
+            <Btn variant="primary" scope="couple" size="sm" icon="pen" onClick={() => setComposing(true)}>
+              Write a letter
+            </Btn>
+          ) : undefined
+        }
       />
 
-      <div className={componentStyles.mainContainer}>
-        {!hasCouple && (
-          <GlassmorphicCard className="p-6 mb-6 border-yellow-500/30 bg-yellow-500/10">
-            <p className="text-yellow-300">
-              ⚠️ You need to be in an active couple to use the Letters feature
-            </p>
-          </GlassmorphicCard>
-        )}
-
-        {/* Browse View */}
-        {viewMode === 'browse' && (
-          <div className="space-y-8">
-            {/* Action Buttons */}
-            <div className="flex gap-3 flex-wrap">
-              {hasCouple && (
-                <Button
-                  onClick={() => setViewMode('compose')}
-                  size="lg"
-                >
-                  ✍️ Write a Letter
-                </Button>
-              )}
-            </div>
-
-            {/* Archive View */}
-            <LetterArchiveView
-              sentLetters={sentLetters}
-              coupleArchiveLetters={coupleArchive}
-              isLoadingSent={loadingSent}
-              isLoadingArchive={loadingArchive}
-              onLetterClick={handleLetterClick}
-              onArchiveLetter={handleArchiveLetter}
-              isArchiving={archivingLetter}
+      {!isLinked ? (
+        <div style={{ marginTop: 32 }}>
+          <Empty
+            title="Letters need a partner."
+            sub="Invite your person to start exchanging letters."
+          />
+        </div>
+      ) : (
+        <>
+          <div style={{ marginTop: 20, marginBottom: 28 }}>
+            <SubTabs
+              value={mailboxTab}
+              onChange={(v) => setMailboxTab(v as 'inbox' | 'sent')}
+              items={[
+                { v: 'inbox', label: `From ${partner?.username || 'partner'}`, count: inbox.length },
+                { v: 'sent',  label: 'Sent', count: sent.length },
+              ]}
             />
           </div>
-        )}
 
-        {/* Compose View */}
-        {viewMode === 'compose' && (
-          <GlassmorphicCard className="p-8">
-            <h2 className="text-2xl font-bold text-white mb-6">✍️ Compose Letter</h2>
-            {hasCouple && (
-              <LetterComposeForm
-                onSubmit={handleSendLetter}
-                onCancel={() => setViewMode('browse')}
-                isLoading={sendingLetter}
-                defaultRecipient={otherUserId}
-                defaultCouple={couple?.id}
-                recipientName={otherUserName}
-              />
-            )}
-          </GlassmorphicCard>
-        )}
-
-        {/* Detail View */}
-        {viewMode === 'detail' && (
-          <GlassmorphicCard className="p-8">
-            <LetterDetailView
-              letter={selectedLetter || null}
-              isLoading={loadingDetail}
-              onClose={() => {
-                setViewMode('browse');
-                setSelectedLetterId(null);
+          {isLoading ? (
+            <div style={{ fontFamily: tokens.sans, fontSize: 14, color: tokens.ink3, padding: '24px 0' }}>
+              Loading letters…
+            </div>
+          ) : list.length > 0 ? (
+            <div
+              style={{
+                display: 'grid',
+                gap: 16,
+                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
               }}
-              onArchive={handleArchiveLetter}
-              onReply={handleReply}
-              isArchiving={archivingLetter}
+            >
+              {list.map((l) => (
+                <Envelope key={l.id} letter={l} currentUserId={user.id} onOpen={handleOpen} />
+              ))}
+            </div>
+          ) : (
+            <Empty
+              title="No letters yet."
+              sub="Letters are slow. They land like a small surprise."
+              action={
+                <Btn variant="primary" scope="couple" size="sm" icon="pen" onClick={() => setComposing(true)}>
+                  Write the first one
+                </Btn>
+              }
             />
-          </GlassmorphicCard>
-        )}
-      </div>
+          )}
+        </>
+      )}
+
+      {/* modals */}
+      {openedLetter && (
+        <LetterViewer
+          letter={openedLetter}
+          currentUserId={user.id}
+          onClose={() => setOpenedLetter(null)}
+          onArchive={handleArchive}
+          onReply={() => { setOpenedLetter(null); setComposing(true); }}
+        />
+      )}
+
+      {composing && (
+        <ComposeLetter
+          onClose={() => setComposing(false)}
+          onSend={handleSend}
+          partnerName={partner?.username || 'partner'}
+          isSending={sending}
+        />
+      )}
     </div>
   );
 }

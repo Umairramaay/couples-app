@@ -3,12 +3,19 @@ from django.dispatch import receiver
 
 from plans.models import WishlistItem, PlannedDate
 from couples.models import Letter
-from .telegram import notify_partner
+from .telegram import notify_partner, send_message
+from .models import NotificationSettings
+
+
+def _settings():
+    return NotificationSettings.get()
 
 
 @receiver(post_save, sender=WishlistItem)
 def wishlist_created(sender, instance, created, **kwargs):
     if not created or instance.scope != 'couple' or not instance.couple:
+        return
+    if not _settings().wishlist_notifications:
         return
     notify_partner(
         couple=instance.couple,
@@ -23,6 +30,8 @@ def wishlist_created(sender, instance, created, **kwargs):
 @receiver(post_save, sender=PlannedDate)
 def date_planned(sender, instance, created, **kwargs):
     if not created or instance.scope != 'couple' or not instance.couple:
+        return
+    if not _settings().date_notifications:
         return
 
     title = ''
@@ -48,9 +57,10 @@ def date_planned(sender, instance, created, **kwargs):
 def letter_sent(sender, instance, created, **kwargs):
     if not created or not instance.recipient.telegram_chat_id:
         return
+    if not _settings().letter_notifications:
+        return
 
     sender_name = 'Someone' if instance.is_anonymous else instance.sender.username
-    from notifications.telegram import send_message
     send_message(
         instance.recipient.telegram_chat_id,
         f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',

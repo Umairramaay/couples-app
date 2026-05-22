@@ -1,0 +1,94 @@
+/* ============================================================
+   Project Romance — design tokens (INK palette, locked)
+   ============================================================
+   Drop this file into Frontend/src/styles/tokens.css and import
+   it at the top of Frontend/src/index.css.
+
+   All values are in oklch() — modern, perceptually uniform color.
+   Every browser the app targets (Safari 15.4+, Chrome 111+,
+   Firefox 113+) supports oklch natively. Convert to hex only if
+   you must support older runtimes (React Native: provide a JS
+   constants file as well — see tokens.ts below).
+   ============================================================ */
+
+:root {
+  /* ───── Surfaces ───── */
+  --pr-paper:        oklch(0.17 0.018 250);  /* page background */
+  --pr-paper-2:      oklch(0.14 0.020 250);  /* shadowed/recessed */
+  --pr-surface:      oklch(0.22 0.018 250);  /* card background */
+  --pr-surface-alt:  oklch(0.25 0.018 250);  /* hover / nested */
+
+  /* ───── Ink (text + foreground) ───── */
+  --pr-ink:          oklch(0.94 0.012 80);   /* primary text */
+  --pr-ink-2:        oklch(0.78 0.012 80);   /* secondary text */
+  --pr-ink-3:        oklch(0.60 0.010 80);   /* tertiary, meta */
+  --pr-ink-4:        oklch(0.42 0.010 80);   /* disabled, hint */
+
+  /* ───── Rules / borders ───── */
+  --pr-rule:         oklch(0.30 0.018 250);  /* visible divider */
+  --pr-rule-soft:    oklch(0.26 0.018 250);  /* card border */
+
+  /* ───── Scope colors (the personal vs couple system) ───── */
+  --pr-personal:       oklch(0.74 0.10 145); /* sage, for personal items */
+  --pr-personal-soft:  oklch(0.28 0.04 145); /* tinted bg for chips */
+  --pr-couple:         oklch(0.74 0.13 25);  /* wine/rose, for couple items */
+  --pr-couple-soft:    oklch(0.30 0.05 25);  /* tinted bg for chips */
+
+  /* ───── Letter tones (envelope/letter colors) ─────
+     Letters stay LIGHT-paper regardless of app dark/light mode.
+     They are the one ceremonial surface that glows against ink. */
+  --pr-tone-wine-ink:    oklch(0.30 0.13 22);
+  --pr-tone-wine-paper:  oklch(0.92 0.06 28);
+  --pr-tone-wine-seal:   oklch(0.38 0.15 22);
+
+  --pr-tone-sage-ink:    oklch(0.30 0.09 150);
+  --pr-tone-sage-paper:  oklch(0.92 0.045 150);
+  --pr-tone-sage-seal:   oklch(0.40 0.09 150);
+
+  --pr-tone-ink-ink:     oklch(0.20 0.012 60);
+  --pr-tone-ink-paper:   oklch(0.91 0.012 78);
+  --pr-tone-ink-seal:    oklch(0.28 0.02 60);
+
+  --pr-tone-amber-ink:   oklch(0.36 0.09 65);
+  --pr-tone-amber-paper: oklch(0.92 0.06 75);
+  --pr-tone-amber-seal:  oklch(0.48 0.13 60);
+
+  /* ───── Type ───── */
+  --pr-serif: "Newsreader", "Source Serif Pro", Georgia, serif;
+  --pr-sans:  "Instrument Sans", system-ui, -apple-system, sans-serif;
+
+  /* ───── Radii ───── */
+  --pr-r-sm: 6px;
+  --pr-r-md: 8px;
+  --pr-r-lg: 10px;
+
+  /* ───── Motion ───── */
+  --pr-ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+  --pr-dur-fast: 120ms;
+  --pr-dur-base: 180ms;
+  --pr-dur-slow: 400ms;
+}
+
+/* ============================================================
+   Body defaults
+   ============================================================ */
+body {
+  background: var(--pr-paper);
+  color: var(--pr-ink);
+  font-family: var(--pr-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+::selection {
+  background: color-mix(in oklch, var(--pr-couple) 50%, transparent);
+}
+
+/* ============================================================
+   Optional paper grain for the page background.
+   Toggle with .pr-noise on the app shell.
+   ============================================================ */
+.pr-noise {
+  background-image:
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='220'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 1  0 0 0 0 1  0 0 0 0 1  0 0 0 0.04 0'/></filter><rect width='100%25' height='100%25' filter='url(%23n)'/></svg>");
+  background-blend-mode: screen;
+}

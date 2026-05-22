@@ -2,6 +2,41 @@ from django.db import models
 from django.conf import settings
 
 
+class NotificationSettings(models.Model):
+    """
+    Singleton — always one row (pk=1).
+    Toggle each notification type on/off from Django admin.
+    """
+    wishlist_notifications = models.BooleanField(
+        default=True,
+        help_text="Notify partner when a couple wishlist item is added",
+    )
+    date_notifications = models.BooleanField(
+        default=True,
+        help_text="Notify partner when a couple date is planned",
+    )
+    letter_notifications = models.BooleanField(
+        default=True,
+        help_text="Notify recipient when a letter is sent",
+    )
+
+    class Meta:
+        verbose_name = "Notification Settings"
+        verbose_name_plural = "Notification Settings"
+
+    def __str__(self):
+        return "Notification Settings"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def get(cls):
+        obj, _ = cls.objects.get_or_create(pk=1)
+        return obj
+
+
 class TelegramNotification(models.Model):
     recipient = models.ForeignKey(
         settings.AUTH_USER_MODEL,

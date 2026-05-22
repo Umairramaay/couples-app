@@ -1,134 +1,148 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useCurrentUser, useLogout } from '../hooks/useAuth';
+import { useLocation, useNavigate, useSearchParams } from 'react-router-dom';
+import { tokens } from '../styles/tokens';
+import { Avatar } from './ui/Avatar';
+import { AvatarPair } from './ui/AvatarPair';
+import { Icon } from './ui/Icon';
+import { useCurrentUser } from '../hooks/useAuth';
 import { useCurrentCouple } from '../hooks/useCouple';
-import { useAuthContext } from '../context/AuthContext';
 
-export function Navbar() {
+interface NavbarProps {
+  unreadCount: number;
+  onAvatarClick: () => void;
+}
+
+function Wordmark() {
+  return (
+    <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 2, fontFamily: tokens.serif }}>
+      <span style={{ fontSize: 22, color: tokens.ink, fontWeight: 500, letterSpacing: -0.3 }}>Romance</span>
+      <span style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 400, color: tokens.couple, letterSpacing: -0.3 }}>.</span>
+    </div>
+  );
+}
+
+export function Navbar({ unreadCount, onAvatarClick }: NavbarProps) {
+  const location = useLocation();
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
   const { data: user } = useCurrentUser();
-  const logoutMutation = useLogout();
-  const { setUser } = useAuthContext();
   const { data: couple } = useCurrentCouple();
-  const [isOpen, setIsOpen] = useState(false);
 
-  if (!user) {
-    return null;
-  }
+  if (!user) return null;
 
-  const handleLogout = () => {
-    setUser(null);
-    logoutMutation.mutate(undefined, {
-      onSuccess: () => {
-        navigate('/login');
-      },
-    });
-  };
-
-  const partnerName = couple
-    ? user.id === couple.user_a?.id
-      ? couple.user_b?.username
-      : couple.user_a?.username
+  const isLinked = couple?.status === 'active';
+  const partner = user && couple
+    ? user.id === couple.user_a?.id ? couple.user_b : couple.user_a
     : null;
 
-  const navItems = [
-    { label: 'Home', href: '/home' },
-    { label: 'Wishlist', href: '/wishlist' },
-    { label: 'Planned Dates', href: '/planned-dates' },
-    { label: '💌 Letters', href: '/letters' },
-    { label: 'Profile', href: '/dashboard' },
+  const scope = searchParams.get('scope') || 'couple';
+  const showLetters = isLinked && scope !== 'user';
+
+  const homePath = `/home?tab=overview&scope=${scope}`;
+
+  const tabs = [
+    { v: 'together', label: 'Home', path: homePath },
+    ...(showLetters ? [{ v: 'letters', label: 'Letters', path: '/letters' }] : []),
   ];
 
+  const activeTab = location.pathname.startsWith('/letters') ? 'letters' : 'together';
+
   return (
-    <nav className="bg-linear-to-r from-purple-600 to-pink-600 shadow-lg">
-      <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="flex justify-between items-center h-16">
-          {/* Logo/Title */}
-          <div className="shrink-0">
-            <button
-              onClick={() => navigate('/home')}
-              className="text-white text-xl font-bold hover:text-purple-100 transition"
-            >
-              💑 Couples App
-            </button>
-          </div>
+    <nav
+      style={{
+        display: 'flex',
+        alignItems: 'center',
+        justifyContent: 'space-between',
+        padding: '20px 40px',
+        borderBottom: `1px solid ${tokens.ruleSoft}`,
+        background: tokens.paper,
+        position: 'sticky',
+        top: 0,
+        zIndex: 30,
+      }}
+    >
+      {/* left: wordmark + tabs */}
+      <div style={{ display: 'flex', alignItems: 'center', gap: 36 }}>
+        <button
+          onClick={() => navigate(homePath)}
+          style={{ background: 'none', border: 'none', cursor: 'pointer', padding: 0 }}
+        >
+          <Wordmark />
+        </button>
 
-          {/* Desktop Navigation */}
-          <div className="hidden md:flex items-center space-x-1">
-            {navItems.map((item) => (
+        <div style={{ display: 'flex', gap: 4 }}>
+          {tabs.map((t) => {
+            const on = activeTab === t.v;
+            const showBadge = t.v === 'letters' && unreadCount > 0;
+            return (
               <button
-                key={item.href}
-                onClick={() => navigate(item.href)}
-                className="text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
-              >
-                {item.label}
-              </button>
-            ))}
-          </div>
-
-          {/* User Info and Actions */}
-          <div className="hidden md:flex items-center space-x-4">
-            <div className="flex items-center space-x-2">
-              <span className="text-white text-sm">{user.username}</span>
-              {partnerName && (
-                <span className="bg-white bg-opacity-90 text-purple-700 px-2 py-1 rounded text-xs font-medium">
-                  💑 {partnerName}
-                </span>
-              )}
-            </div>
-            <button
-              onClick={handleLogout}
-              className="bg-white text-purple-600 hover:bg-purple-50 px-4 py-2 rounded-md text-sm font-medium transition"
-            >
-              Logout
-            </button>
-          </div>
-
-          {/* Mobile menu button */}
-          <div className="md:hidden flex items-center space-x-2">
-            {partnerName && (
-              <span className="bg-white bg-opacity-90 text-purple-700 px-2 py-1 rounded text-xs font-medium">
-                💑 {partnerName}
-              </span>
-            )}
-            <button
-              onClick={() => setIsOpen(!isOpen)}
-              className="text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
-            >
-              ☰
-            </button>
-          </div>
-        </div>
-
-        {/* Mobile Navigation */}
-        {isOpen && (
-          <div className="md:hidden pb-4 space-y-2">
-            {navItems.map((item) => (
-              <button
-                key={item.href}
-                onClick={() => {
-                  navigate(item.href);
-                  setIsOpen(false);
+                key={t.v}
+                onClick={() => navigate(t.path)}
+                style={{
+                  position: 'relative',
+                  padding: '8px 14px',
+                  background: 'transparent',
+                  border: 'none',
+                  cursor: 'pointer',
+                  fontFamily: tokens.sans,
+                  fontSize: 14,
+                  fontWeight: 500,
+                  letterSpacing: 0.2,
+                  color: on ? tokens.ink : tokens.ink3,
+                  transition: 'color 120ms ease',
                 }}
-                className="block w-full text-left text-white hover:text-pink-100 px-3 py-2 rounded-md text-sm font-medium transition hover:bg-black/10"
               >
-                {item.label}
+                {t.label}
+                {showBadge && (
+                  <span
+                    style={{
+                      display: 'inline-block',
+                      marginLeft: 6,
+                      width: 6,
+                      height: 6,
+                      borderRadius: 999,
+                      background: tokens.couple,
+                      verticalAlign: 'middle',
+                    }}
+                  />
+                )}
+                {on && (
+                  <div
+                    style={{
+                      position: 'absolute',
+                      left: 14,
+                      right: 14,
+                      bottom: -1,
+                      height: 2,
+                      background: tokens.ink,
+                    }}
+                  />
+                )}
               </button>
-            ))}
-            <hr className="border-white border-opacity-20 my-2" />
-            <div className="px-3 py-2 text-white text-sm">{user.username}</div>
-            <button
-              onClick={() => {
-                handleLogout();
-                setIsOpen(false);
-              }}
-              className="block w-full text-left bg-white text-purple-600 hover:bg-purple-50 px-3 py-2 rounded-md text-sm font-medium transition"
-            >
-              Logout
-            </button>
-          </div>
-        )}
+            );
+          })}
+        </div>
       </div>
+
+      {/* right: avatar */}
+      <button
+        onClick={onAvatarClick}
+        aria-label="Open profile"
+        style={{
+          background: 'transparent',
+          border: 'none',
+          padding: 0,
+          cursor: 'pointer',
+          display: 'inline-flex',
+          alignItems: 'center',
+          gap: 8,
+        }}
+      >
+        {isLinked && partner
+          ? <AvatarPair meName={user.username} partnerName={partner.username} size={28} />
+          : <Avatar name={user.username} size={28} scope="user" />
+        }
+        <Icon name="chevDown" size={12} stroke={tokens.ink3} />
+      </button>
     </nav>
   );
 }

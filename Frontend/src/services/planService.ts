@@ -22,8 +22,11 @@ export const planService = {
    * Get all wishlist items (personal + couple)
    */
   getWishlist: async (): Promise<WishlistResponse> => {
-    const response = await apiClient.get<WishlistResponse>(API_CONFIG.ENDPOINTS.PLANS.WISHLIST);
-    return response.data;
+    const response = await apiClient.get<any>(API_CONFIG.ENDPOINTS.PLANS.WISHLIST);
+    const data = Array.isArray(response.data)
+      ? { count: response.data.length, results: response.data }
+      : response.data;
+    return data;
   },
 
   /**
@@ -83,7 +86,7 @@ export const planService = {
    * Update wishlist item
    */
   updateWishlistItem: async (id: number, data: UpdateWishlistRequest): Promise<WishlistItem> => {
-    const response = await apiClient.put<WishlistItem>(
+    const response = await apiClient.patch<WishlistItem>(
       `${API_CONFIG.ENDPOINTS.PLANS.WISHLIST}${id}/`,
       data
     );
@@ -176,7 +179,7 @@ export const planService = {
    * Update planned date
    */
   updatePlannedDate: async (id: number, data: UpdatePlannedDateRequest): Promise<PlannedDate> => {
-    const response = await apiClient.put<PlannedDate>(
+    const response = await apiClient.patch<PlannedDate>(
       `${API_CONFIG.ENDPOINTS.PLANS.PLANNED_DATES}${id}/`,
       data
     );

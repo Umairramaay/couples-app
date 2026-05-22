@@ -253,10 +253,11 @@ class LetterViewSet(ModelViewSet):
         return LetterListSerializer
 
     def get_queryset(self):
-        """Return letters where user is sender or recipient."""
+        """Return only always-delivery letters (archive). One-time letters are excluded — they surface only via unread_popups."""
         user = self.request.user
         return Letter.objects.filter(
-            Q(sender=user) | Q(recipient=user)
+            Q(sender=user) | Q(recipient=user),
+            delivery_mode=Letter.DeliveryMode.ALWAYS,
         ).select_related(
             'sender', 'recipient', 'couple'
         )

@@ -151,6 +151,8 @@ export interface CreateWishlistRequest {
 
 export interface UpdateWishlistRequest {
   scope?: 'user' | 'couple';
+  user?: number | null;
+  couple?: number | null;
   title?: string;
   description?: string;
   status?: 'active' | 'planned' | 'archived';
@@ -167,6 +169,9 @@ export interface PlannedDate {
   wishlist_item_id: number | null;
   scheduled_at: string | null;
   location: string | null;
+  location_address: string | null;
+  latitude: number | null;
+  longitude: number | null;
   note: string | null;
   status: 'planned' | 'completed' | 'canceled';
   created_by: UserProfile;
@@ -189,6 +194,9 @@ export interface CreatePlannedDateRequest {
   wishlist_item_id?: number | null;
   scheduled_at?: string;
   location?: string;
+  location_address?: string;
+  latitude?: number;
+  longitude?: number;
   note?: string;
   status?: 'planned' | 'completed' | 'canceled';
 }
@@ -199,6 +207,9 @@ export interface UpdatePlannedDateRequest {
   couple?: number | null;
   scheduled_at?: string;
   location?: string;
+  location_address?: string;
+  latitude?: number;
+  longitude?: number;
   note?: string;
   status?: 'planned' | 'completed' | 'canceled';
 }

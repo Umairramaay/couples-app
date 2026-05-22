@@ -8,10 +8,7 @@ import { ToastContainer } from './components/ToastContainer';
 
 import LoginPage from './pages/LoginPage';
 import RegisterPage from './pages/RegisterPage';
-import DashboardPage from './pages/DashboardPage';
-import HomePage from './pages/HomePage';
-import WishlistPage from './pages/WishlistPage';
-import PlannedDatesPage from './pages/PlannedDatesPage';
+import TogetherPage from './pages/TogetherPage';
 import LettersPage from './pages/LettersPage';
 
 export default function App() {
@@ -21,34 +18,17 @@ export default function App() {
         <ToastProvider>
           <Router>
             <ToastContainer />
-            <div className="min-h-screen bg-gray-50">
-              <Routes>
-              {/* Public Routes */}
-              <Route path="/login" element={<LoginPage />} />
+            <Routes>
+              {/* Public */}
+              <Route path="/login"    element={<LoginPage />} />
               <Route path="/register" element={<RegisterPage />} />
 
-              {/* Protected Routes */}
+              {/* Protected */}
               <Route
                 path="/home"
                 element={
                   <ProtectedLayout>
-                    <HomePage />
-                  </ProtectedLayout>
-                }
-              />
-              <Route
-                path="/wishlist"
-                element={
-                  <ProtectedLayout>
-                    <WishlistPage />
-                  </ProtectedLayout>
-                }
-              />
-              <Route
-                path="/planned-dates"
-                element={
-                  <ProtectedLayout>
-                    <PlannedDatesPage />
+                    <TogetherPage />
                   </ProtectedLayout>
                 }
               />
@@ -60,22 +40,17 @@ export default function App() {
                   </ProtectedLayout>
                 }
               />
-              <Route
-                path="/dashboard"
-                element={
-                  <ProtectedLayout>
-                    <DashboardPage />
-                  </ProtectedLayout>
-                }
-              />
 
-              {/* Root redirect */}
-              <Route path="/" element={<Navigate to="/home" replace />} />
+              {/* Legacy redirects */}
+              <Route path="/together"      element={<Navigate to="/home" replace />} />
+              <Route path="/wishlist"      element={<Navigate to="/home?tab=wishlist" replace />} />
+              <Route path="/planned-dates" element={<Navigate to="/home?tab=dates" replace />} />
+              <Route path="/dashboard"     element={<Navigate to="/home" replace />} />
 
-              {/* 404 catch-all */}
-              <Route path="*" element={<Navigate to="/home" replace />} />
-              </Routes>
-            </div>
+              {/* Default */}
+              <Route path="/"  element={<Navigate to="/home" replace />} />
+              <Route path="*"  element={<Navigate to="/home" replace />} />
+            </Routes>
           </Router>
         </ToastProvider>
       </AuthProvider>

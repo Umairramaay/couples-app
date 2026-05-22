@@ -1,18 +1,46 @@
 @import "tailwindcss";
+@import "./styles/tokens.css";
+
+@theme {
+  --color-paper:        oklch(0.17 0.018 250);
+  --color-paper-2:      oklch(0.14 0.020 250);
+  --color-surface:      oklch(0.22 0.018 250);
+  --color-surface-alt:  oklch(0.25 0.018 250);
+
+  --color-ink:    oklch(0.94 0.012 80);
+  --color-ink-2:  oklch(0.78 0.012 80);
+  --color-ink-3:  oklch(0.60 0.010 80);
+  --color-ink-4:  oklch(0.42 0.010 80);
+
+  --color-rule:      oklch(0.30 0.018 250);
+  --color-rule-soft: oklch(0.26 0.018 250);
+
+  --color-personal:       oklch(0.74 0.10 145);
+  --color-personal-soft:  oklch(0.28 0.04 145);
+  --color-couple:         oklch(0.74 0.13 25);
+  --color-couple-soft:    oklch(0.30 0.05 25);
+
+  --font-family-serif: 'Newsreader', 'Source Serif Pro', Georgia, serif;
+  --font-family-sans:  'Instrument Sans', system-ui, -apple-system, sans-serif;
+
+  --radius-pr-sm: 6px;
+  --radius-pr-md: 8px;
+  --radius-pr-lg: 10px;
+
+  --ease-pr-out: cubic-bezier(0.16, 1, 0.3, 1);
+}
 
 @keyframes slide-in {
-  from {
-    opacity: 0;
-    transform: translateX(100%);
-  }
-  to {
-    opacity: 1;
-    transform: translateX(0);
-  }
+  from { opacity: 0; transform: translateX(100%); }
+  to   { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes letter-open {
+  from { opacity: 0; transform: translateY(40px) scale(0.94); }
+  to   { opacity: 1; transform: translateY(0) scale(1); }
 }
 
 @layer utilities {
-  .animate-slide-in {
-    animation: slide-in 0.3s ease-out;
-  }
+  .animate-slide-in    { animation: slide-in 0.3s ease-out; }
+  .animate-letter-open { animation: letter-open 400ms cubic-bezier(0.16, 1, 0.3, 1) forwards; }
 }

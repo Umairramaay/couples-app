@@ -376,7 +376,10 @@ class PlannedDate(models.Model):
     )
     
     scheduled_at = models.DateTimeField(null=True, blank=True)
-    location = models.CharField(max_length=255, blank=True, null=True)
+    location = models.CharField(max_length=255, blank=True, null=True, help_text="Display name / label for the location")
+    location_address = models.CharField(max_length=500, blank=True, null=True, help_text="Full formatted address")
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     note = models.TextField(blank=True, null=True)
     
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='planned')
@@ -440,18 +443,7 @@ class PlannedDate(models.Model):
             ),
             models.Index(fields=['status'], name='idx_planned_status'),
         ]
-        constraints = [
-            models.UniqueConstraint(
-                fields=['user', 'status'],
-                condition=models.Q(scope='user', status='planned'),
-                name='uq_planned_user'
-            ),
-            models.UniqueConstraint(
-                fields=['couple', 'status'],
-                condition=models.Q(scope='couple', status='planned'),
-                name='uq_planned_couple'
-            ),
-        ]
+        constraints = []
         ordering = ['-created_at']
     
     def clean(self):

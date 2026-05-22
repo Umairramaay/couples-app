@@ -133,23 +133,8 @@ class PlannedDateViewSet(ModelViewSet):
         return personal_dates | couple_dates
 
     def perform_create(self, serializer):
-        """Set created_by and auto-set user for personal dates."""
         user = self.request.user
-        # Auto-set user_id if scope is 'user' and not already set
         if serializer.validated_data.get('scope') == 'user' and not serializer.validated_data.get('user'):
-            # Check unique constraint before saving
-            status = serializer.validated_data.get('status')
-            if status == 'planned':
-                existing = PlannedDate.objects.filter(
-                    scope='user',
-                    user=user,
-                    status='planned'
-                ).exists()
-                if existing:
-                    from rest_framework.exceptions import ValidationError
-                    raise ValidationError(
-                        "Only one planned date per user allowed. Please complete or cancel the existing planned date first."
-                    )
             serializer.save(created_by=user, user=user)
         else:
             serializer.save(created_by=user)
