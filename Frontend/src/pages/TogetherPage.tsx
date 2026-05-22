@@ -44,7 +44,6 @@ function OverviewTab({
   onComplete: (item: PlannedDate) => void;
   onCancel: (item: PlannedDate) => void;
 }) {
-  const now = new Date();
   const upcoming = dates
     .filter((d) => d.scope === scope && d.status === 'planned')
     .sort((a, b) => {
