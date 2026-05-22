@@ -79,7 +79,7 @@ export function PlanDateSheet({
       style={{
         position: 'fixed',
         inset: 0,
-        zIndex: 100,
+        zIndex: 9000,
         background: 'rgba(0,0,0,0.5)',
         backdropFilter: 'blur(4px)',
         display: 'flex',
@@ -87,7 +87,6 @@ export function PlanDateSheet({
         justifyContent: 'center',
         padding: '24px 24px 40px',
         overflowY: 'auto',
-        zIndex: 9000,
         opacity: opened ? 1 : 0,
         transition: 'opacity 200ms ease',
       }}
