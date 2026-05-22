@@ -68,8 +68,5 @@ def letter_sent(sender, instance, created, **kwargs):
     notify_partner(
         couple=instance.couple,
         actor=instance.sender,
-        message=(
-             instance.recipient.telegram_chat_id,
-            f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',
-        ),
+        message=f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',
     )
