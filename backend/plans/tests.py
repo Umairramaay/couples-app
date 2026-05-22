@@ -327,41 +327,17 @@ class PlannedDateAPITestCase(APITestCase):
         
         self.assertEqual(response.status_code, status.HTTP_404_NOT_FOUND)
     
-    def test_unique_planned_date_per_user(self):
-        """Test that only one planned date with status='planned' can exist per user."""
+    def test_multiple_planned_dates_per_user_allowed(self):
+        """Test that multiple planned dates with status='planned' are allowed per user."""
         self.client.credentials(HTTP_AUTHORIZATION=f'Bearer {self.token1}')
-        
-        # Create first planned date
-        data1 = {
-            'scope': 'user',
-            'scheduled_at': '2026-03-15T19:00:00Z',
-            'status': 'planned'
-        }
-        response1 = self.client.post('/api/plans/planned-dates/', data1, format='json')
-        print(f"✓ Create first planned date - Status: {response1.status_code}")
-        self.assertEqual(response1.status_code, status.HTTP_201_CREATED)
-        first_id = response1.data['id']
-        
-        # Try to create second planned date with status='planned' (should fail with 400/500)
-        data2 = {
-            'scope': 'user',
-            'scheduled_at': '2026-03-20T19:00:00Z',
-            'status': 'planned'  # Same status - violates unique constraint
-        }
-        response2 = self.client.post('/api/plans/planned-dates/', data2, format='json')
-        print(f"✓ Create second planned date - Status: {response2.status_code}")
-        # Could be 400 (validation) or 500 (IntegrityError) - both are acceptable
-        self.assertIn(response2.status_code, [400, 500])
-        
-        # But creating with different status should work
-        data3 = {
-            'scope': 'user',
-            'scheduled_at': '2026-03-25T19:00:00Z',
-            'status': 'canceled'  # Different status - should be OK
-        }
-        response3 = self.client.post('/api/plans/planned-dates/', data3, format='json')
-        print(f"✓ Create third planned date (different status) - Status: {response3.status_code}")
-        self.assertEqual(response3.status_code, status.HTTP_201_CREATED)
+
+        for i, scheduled in enumerate(['2026-03-15T19:00:00Z', '2026-03-20T19:00:00Z', '2026-03-25T19:00:00Z']):
+            data = {'scope': 'user', 'scheduled_at': scheduled, 'status': 'planned'}
+            response = self.client.post('/api/plans/planned-dates/', data, format='json')
+            print(f"✓ Create planned date {i + 1} - Status: {response.status_code}")
+            if response.status_code != 201:
+                print(f"  Response: {response.data}")
+            self.assertEqual(response.status_code, status.HTTP_201_CREATED)
     
     def test_list_personal_planned_dates(self):
         """Test listing personal planned dates."""

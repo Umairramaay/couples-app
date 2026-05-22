@@ -2,7 +2,7 @@ import 'leaflet/dist/leaflet.css';
 import '../lib/leafletSetup';
 
 import { useState, useEffect, useRef, useCallback } from 'react';
-import { MapContainer, TileLayer, Marker, useMap } from 'react-leaflet';
+import { MapContainer, TileLayer, Marker, useMapEvents, useMap } from 'react-leaflet';
 import type L from 'leaflet';
 import { tokens } from '../styles/tokens';
 
@@ -11,6 +11,10 @@ interface NominatimResult {
   display_name: string;
   lat: string;
   lon: string;
+}
+
+interface NominatimReverseResult {
+  display_name: string;
 }
 
 export interface LocationValue {
@@ -25,11 +29,22 @@ interface LocationPickerProps {
   onChange: (value: LocationValue) => void;
 }
 
+// Re-centres the map whenever the selected position changes (center is init-only in react-leaflet)
 function MapViewUpdater({ lat, lng }: { lat: number; lng: number }) {
   const map = useMap();
   useEffect(() => {
-    map.setView([lat, lng], 14);
+    map.setView([lat, lng], 14, { animate: true });
   }, [lat, lng, map]);
+  return null;
+}
+
+// Handles clicks on the map tile layer to place / move the pin
+function MapClickHandler({ onMapClick }: { onMapClick: (lat: number, lng: number) => void }) {
+  useMapEvents({
+    click(e) {
+      onMapClick(e.latlng.lat, e.latlng.lng);
+    },
+  });
   return null;
 }
 
@@ -65,6 +80,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
   const [query, setQuery] = useState(value.location_address || '');
   const [results, setResults] = useState<NominatimResult[]>([]);
   const [searching, setSearching] = useState(false);
+  const [geocoding, setGeocoding] = useState(false);
   const [showDropdown, setShowDropdown] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const containerRef = useRef<HTMLDivElement>(null);
@@ -74,6 +90,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     ? [value.latitude!, value.longitude!]
     : DEFAULT_CENTER;
 
+  // ── Forward search ────────────────────────────────────────────
   const search = useCallback(async (q: string) => {
     if (!q.trim()) {
       setResults([]);
@@ -115,6 +132,44 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
+  // ── Reverse geocode ───────────────────────────────────────────
+  const reverseGeocode = useCallback(
+    async (lat: number, lng: number) => {
+      setGeocoding(true);
+      // Optimistically set coordinates immediately so the pin appears
+      onChange({
+        location: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        location_address: `${lat.toFixed(5)}, ${lng.toFixed(5)}`,
+        latitude: lat,
+        longitude: lng,
+      });
+      try {
+        const res = await fetch(
+          `https://nominatim.openstreetmap.org/reverse?lat=${lat}&lon=${lng}&format=json`,
+          { headers: { 'Accept-Language': 'en' } }
+        );
+        const data: NominatimReverseResult = await res.json();
+        if (data.display_name) {
+          const shortName = data.display_name.split(',')[0].trim();
+          onChange({
+            location: shortName,
+            location_address: data.display_name,
+            latitude: lat,
+            longitude: lng,
+          });
+          setQuery(data.display_name);
+        }
+      } catch {
+        // Coordinates already set optimistically — leave them
+        setQuery(`${lat.toFixed(5)}, ${lng.toFixed(5)}`);
+      } finally {
+        setGeocoding(false);
+      }
+    },
+    [onChange]
+  );
+
+  // ── Handlers ─────────────────────────────────────────────────
   const pickResult = (result: NominatimResult) => {
     const lat = parseFloat(result.lat);
     const lng = parseFloat(result.lon);
@@ -130,6 +185,21 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
     setResults([]);
   };
 
+  const handleMapClick = useCallback(
+    (lat: number, lng: number) => {
+      setShowDropdown(false);
+      reverseGeocode(lat, lng);
+    },
+    [reverseGeocode]
+  );
+
+  const handleDragEnd = useCallback(
+    (lat: number, lng: number) => {
+      reverseGeocode(lat, lng);
+    },
+    [reverseGeocode]
+  );
+
   const handleClear = () => {
     onChange({ location: '', location_address: '', latitude: null, longitude: null });
     setQuery('');
@@ -139,13 +209,17 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
 
   return (
     <div ref={containerRef} style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
-      {/* Search input + dropdown */}
+      {/* Search input — sits in its own stacking context above the map */}
       <div style={{ position: 'relative', zIndex: 10 }}>
         <input
           type="text"
           placeholder="Search for a place…"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={(e) => {
+            setQuery(e.target.value);
+            // If user edits after a pick, don't keep old coordinates
+            if (!e.target.value) handleClear();
+          }}
           onFocus={() => { if (results.length) setShowDropdown(true); }}
           style={{
             width: '100%',
@@ -160,7 +234,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
             boxSizing: 'border-box',
           }}
         />
-        {searching && (
+        {(searching || geocoding) && (
           <span style={{
             position: 'absolute',
             right: 10,
@@ -173,9 +247,9 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
             …
           </span>
         )}
-        {!searching && query && (
+        {!searching && !geocoding && query && (
           <button
-            onClick={handleClear}
+            onMouseDown={(e) => { e.preventDefault(); handleClear(); }}
             style={{
               position: 'absolute',
               right: 8,
@@ -185,7 +259,7 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
               border: 'none',
               cursor: 'pointer',
               color: tokens.ink3,
-              fontSize: 16,
+              fontSize: 18,
               lineHeight: 1,
               padding: '2px 4px',
             }}
@@ -234,13 +308,35 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
         )}
       </div>
 
-      {/* Map */}
+      {/* Map — zIndex 0 so the search dropdown above it wins */}
       <div style={{
-        height: 360,
+        height: 340,
         borderRadius: 6,
         overflow: 'hidden',
         border: `1px solid ${tokens.ruleSoft}`,
+        position: 'relative',
+        zIndex: 0,
+        cursor: 'crosshair',
       }}>
+        {!hasPosition && (
+          <div style={{
+            position: 'absolute',
+            bottom: 10,
+            left: '50%',
+            transform: 'translateX(-50%)',
+            zIndex: 1000,
+            background: 'rgba(0,0,0,0.6)',
+            color: '#fff',
+            fontFamily: tokens.sans,
+            fontSize: 12,
+            padding: '4px 10px',
+            borderRadius: 20,
+            pointerEvents: 'none',
+            whiteSpace: 'nowrap',
+          }}>
+            Click the map to place a pin
+          </div>
+        )}
         <MapContainer
           center={mapCenter}
           zoom={hasPosition ? 14 : 4}
@@ -251,12 +347,13 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
           />
+          <MapClickHandler onMapClick={handleMapClick} />
           {hasPosition && (
             <>
               <MapViewUpdater lat={value.latitude!} lng={value.longitude!} />
               <DraggableMarker
                 position={[value.latitude!, value.longitude!]}
-                onDragEnd={(lat, lng) => onChange({ ...value, latitude: lat, longitude: lng })}
+                onDragEnd={handleDragEnd}
               />
             </>
           )}
@@ -264,21 +361,50 @@ export function LocationPicker({ value, onChange }: LocationPickerProps) {
       </div>
 
       {/* Selected location summary */}
-      {value.location && (
+      {value.location && !value.location.includes(',') && (
         <div style={{
           padding: '8px 10px',
           background: tokens.paper,
           borderRadius: 6,
           border: `1px solid ${tokens.ruleSoft}`,
+          display: 'flex',
+          alignItems: 'flex-start',
+          justifyContent: 'space-between',
+          gap: 8,
         }}>
-          <div style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink, fontWeight: 500 }}>
-            {value.location}
-          </div>
-          {value.location_address && value.location_address !== value.location && (
-            <div style={{ fontFamily: tokens.sans, fontSize: 11, color: tokens.ink3, marginTop: 2 }}>
-              {value.location_address}
+          <div style={{ minWidth: 0 }}>
+            <div style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink, fontWeight: 500 }}>
+              {value.location}
             </div>
-          )}
+            {value.location_address && value.location_address !== value.location && (
+              <div style={{
+                fontFamily: tokens.sans,
+                fontSize: 11,
+                color: tokens.ink3,
+                marginTop: 2,
+                overflow: 'hidden',
+                textOverflow: 'ellipsis',
+                whiteSpace: 'nowrap',
+              }}>
+                {value.location_address}
+              </div>
+            )}
+          </div>
+          <button
+            onMouseDown={(e) => { e.preventDefault(); handleClear(); }}
+            style={{
+              background: 'none',
+              border: 'none',
+              cursor: 'pointer',
+              color: tokens.ink3,
+              fontSize: 18,
+              lineHeight: 1,
+              padding: '0 2px',
+              flexShrink: 0,
+            }}
+          >
+            ×
+          </button>
         </div>
       )}
     </div>

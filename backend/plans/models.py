@@ -378,8 +378,8 @@ class PlannedDate(models.Model):
     scheduled_at = models.DateTimeField(null=True, blank=True)
     location = models.CharField(max_length=255, blank=True, null=True, help_text="Display name / label for the location")
     location_address = models.CharField(max_length=500, blank=True, null=True, help_text="Full formatted address")
-    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
-    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    latitude = models.FloatField(null=True, blank=True)
+    longitude = models.FloatField(null=True, blank=True)
     note = models.TextField(blank=True, null=True)
     
     status = models.CharField(max_length=20, choices=STATUS_CHOICES, default='planned')
