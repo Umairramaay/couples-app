@@ -65,7 +65,11 @@ def letter_sent(sender, instance, created, **kwargs):
         return
 
     sender_name = 'Someone' if instance.is_anonymous else instance.sender.username
-    send_message(
-        instance.recipient.telegram_chat_id,
-        f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',
+    notify_partner(
+        couple=instance.couple,
+        actor=instance.sender,
+        message=(
+             instance.recipient.telegram_chat_id,
+            f'💌 <b>{sender_name}</b> sent you a letter! Open the app to read it.',
+        ),
     )
