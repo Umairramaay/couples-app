@@ -40,7 +40,11 @@ def date_planned(sender, instance, created, **kwargs):
     elif instance.wishlist_item:
         title = instance.wishlist_item.title
 
-    date_str = instance.scheduled_at.strftime('%b %d, %Y') if instance.scheduled_at else 'a date'
+    scheduled = instance.scheduled_at
+    if scheduled and isinstance(scheduled, str):
+        from django.utils.dateparse import parse_datetime
+        scheduled = parse_datetime(scheduled)
+    date_str = scheduled.strftime('%b %d, %Y') if scheduled else 'a date'
     message = f'📅 <b>{instance.created_by.username}</b> planned a date for <b>{date_str}</b>'
     if title:
         message += f' — {title}'
