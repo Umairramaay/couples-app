@@ -7,6 +7,7 @@ from rest_framework_simplejwt.tokens import RefreshToken
 
 from .serializers import RegisterSerializer, UserSerializer
 from .phone_validators import PHONE_FORMATS
+from notifications.models import DevicePushToken
 
 
 def health(request):
@@ -63,3 +64,24 @@ class MeView(APIView):
 
     def get(self, request):
         return Response(UserSerializer(request.user).data)
+
+
+class PushTokenView(APIView):
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        token    = request.data.get('token', '').strip()
+        platform = request.data.get('platform', 'ios')
+        if not token:
+            return Response({'detail': 'token required'}, status=status.HTTP_400_BAD_REQUEST)
+        DevicePushToken.objects.update_or_create(
+            token=token,
+            defaults={'user': request.user, 'platform': platform},
+        )
+        return Response({'status': 'registered'})
+
+    def delete(self, request):
+        token = request.data.get('token', '').strip()
+        if token:
+            DevicePushToken.objects.filter(user=request.user, token=token).delete()
+        return Response({'status': 'removed'})
