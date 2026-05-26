@@ -100,6 +100,7 @@ class ActivityCatalog(models.Model):
         FLEXIBLE = "flexible", "Flexible"
 
     class BudgetLevel(models.TextChoices):
+        FREE = "free", "Free"
         LOW = "low", "Low"
         MEDIUM = "medium", "Medium"
         HIGH = "high", "High"
@@ -113,6 +114,7 @@ class ActivityCatalog(models.Model):
 
     class DistanceBucket(models.TextChoices):
         LISBON_CITY = "lisbon-city", "Lisbon City"
+        GREATER_LISBON = "greater-lisbon", "Greater Lisbon"
         NEARBY = "nearby", "Nearby"
         DAY_TRIP = "day-trip", "Day Trip"
 
@@ -138,6 +140,7 @@ class ActivityCatalog(models.Model):
     seed_id = models.IntegerField(unique=True, null=True, blank=True)
     slug = models.SlugField(max_length=255, unique=True)
     title = models.CharField(max_length=255)
+    location_name = models.CharField(max_length=255, null=True, blank=True)
     city = models.CharField(max_length=100, default='Lisbon')
     area = models.CharField(max_length=100)
     description_short = models.TextField(blank=True, null=True)
@@ -461,8 +464,17 @@ class PlannedDate(models.Model):
     
     def save(self, *args, **kwargs):
         self.clean()
+        # On create, inherit location from catalog if not already set
+        if not self.pk and self.activity_catalog_id and not self.latitude:
+            cat = self.activity_catalog
+            if cat.location_address and not self.location_address:
+                self.location_address = cat.location_address
+            if cat.latitude is not None:
+                self.latitude = float(cat.latitude)
+            if cat.longitude is not None:
+                self.longitude = float(cat.longitude)
         super().save(*args, **kwargs)
-    
+
     def __str__(self):
         owner = self.user.username if self.user else f"Couple({self.couple.id})"
         return f"Planned Date: {self.scheduled_at} - {owner}"

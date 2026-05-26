@@ -140,7 +140,7 @@ export function DateCard({ item, variant = 'default', onComplete, onCancel, onEd
   const borderColor = isPersonal ? tokens.personal : tokens.couple;
   const isHero = variant === 'hero';
   const past = item.status === 'completed' || item.status === 'canceled';
-  const title = item.wishlist_item?.title ?? '';
+  const title = item.title || item.wishlist_item?.title || '';
   const hasMap = item.latitude != null && item.longitude != null;
 
   return (

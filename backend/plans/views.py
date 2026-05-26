@@ -1,231 +1,288 @@
 from rest_framework import status
-from rest_framework.decorators import action
+from rest_framework.decorators import action, api_view, permission_classes
 from rest_framework.permissions import IsAuthenticated
 from rest_framework.response import Response
-from rest_framework.viewsets import ModelViewSet
-from django.db.models import Q
+from rest_framework.viewsets import ModelViewSet, ReadOnlyModelViewSet
+from rest_framework.pagination import LimitOffsetPagination
+from django.db.models import Q, Count
 
-from .models import WishlistItem, PlannedDate
+from .models import WishlistItem, PlannedDate, ActivityCategory, ActivityCatalog, ActivityTag
 from .serializers import (
-    WishlistItemSerializer, PlannedDateSerializer
+    WishlistItemSerializer, PlannedDateSerializer,
+    DiscoverActivitySerializer,
 )
 from couples.models import Couple
 
 
+# ============================================
+# PLANS VIEWSETS
+# ============================================
+
 class WishlistItemViewSet(ModelViewSet):
-    """
-    ViewSet for WishlistItem.
-    Allows CRUD operations for personal and shared wishlist items.
-    """
+    """CRUD for personal and shared wishlist items."""
     permission_classes = [IsAuthenticated]
     serializer_class = WishlistItemSerializer
 
     def get_queryset(self):
-        """Return wishlist items for current user (personal + couple)."""
         user = self.request.user
-
-        # Get user's wishlist items
-        personal_items = WishlistItem.objects.filter(
-            scope='user',
-            user=user
-        )
-
-        # Get couple's wishlist items if user has an active couple
+        personal_items = WishlistItem.objects.filter(scope='user', user=user)
         couple = Couple.live_for_user(user)
-        couple_items = WishlistItem.objects.filter(
-            scope='couple',
-            couple=couple
-        ) if couple else WishlistItem.objects.none()
-
+        couple_items = (
+            WishlistItem.objects.filter(scope='couple', couple=couple)
+            if couple else WishlistItem.objects.none()
+        )
         return personal_items | couple_items
 
     def perform_create(self, serializer):
-        """Set created_by and auto-set user for personal items."""
         user = self.request.user
-        # Auto-set user_id if scope is 'user' and not already set
+        extra = {'created_by': user}
+
+        # Auto-fill title/description from catalog when not provided
+        catalog = serializer.validated_data.get('activity_catalog')
+        if catalog:
+            if not serializer.validated_data.get('title'):
+                extra['title'] = catalog.title
+            if catalog.description_short and not serializer.validated_data.get('description'):
+                extra['description'] = catalog.description_short
+
         if serializer.validated_data.get('scope') == 'user' and not serializer.validated_data.get('user'):
-            serializer.save(created_by=user, user=user)
-        else:
-            serializer.save(created_by=user)
+            extra['user'] = user
+
+        serializer.save(**extra)
 
     @action(detail=False, methods=['get'])
     def personal(self, request):
-        """Get personal wishlist items only."""
-        items = WishlistItem.objects.filter(
-            scope='user',
-            user=request.user
-        )
+        items = WishlistItem.objects.filter(scope='user', user=request.user)
         serializer = self.get_serializer(items, many=True)
         return Response(serializer.data)
 
     @action(detail=False, methods=['get'])
     def couple(self, request):
-        """Get shared wishlist items (if user has active couple)."""
         couple = Couple.live_for_user(request.user)
         if not couple:
-            return Response(
-                {"detail": "No active couple"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        items = WishlistItem.objects.filter(
-            scope='couple',
-            couple=couple
-        )
+            return Response({'detail': 'No active couple'}, status=status.HTTP_404_NOT_FOUND)
+        items = WishlistItem.objects.filter(scope='couple', couple=couple)
         serializer = self.get_serializer(items, many=True)
         return Response(serializer.data)
 
     def destroy(self, request, *args, **kwargs):
-        """Delete a wishlist item if user owns it."""
-        # Get the item without queryset filtering to check ownership
         pk = kwargs.get('pk')
         try:
             item = WishlistItem.objects.get(pk=pk)
         except WishlistItem.DoesNotExist:
-            return Response(
-                {"detail": "Not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Check ownership
         if item.scope == 'user' and item.user != request.user:
-            return Response(
-                {"detail": "You cannot delete this item"},
-                status=status.HTTP_403_FORBIDDEN
-            )
+            return Response({'detail': 'You cannot delete this item'}, status=status.HTTP_403_FORBIDDEN)
 
         if item.scope == 'couple':
             couple = Couple.live_for_user(request.user)
             if not couple or item.couple != couple:
-                return Response(
-                    {"detail": "You cannot delete this item"},
-                    status=status.HTTP_403_FORBIDDEN
-                )
+                return Response({'detail': 'You cannot delete this item'}, status=status.HTTP_403_FORBIDDEN)
 
         return super().destroy(request, *args, **kwargs)
 
 
 class PlannedDateViewSet(ModelViewSet):
-    """
-    ViewSet for PlannedDate.
-    Allows CRUD operations for personal and couple planned dates.
-    """
+    """CRUD for personal and couple planned dates."""
     permission_classes = [IsAuthenticated]
     serializer_class = PlannedDateSerializer
 
     def get_queryset(self):
-        """Return planned dates for current user (personal + couple)."""
         user = self.request.user
-
-        # Get user's planned dates
-        personal_dates = PlannedDate.objects.filter(
-            scope='user',
-            user=user
-        )
-
-        # Get couple's planned dates if user has an active couple
+        personal_dates = PlannedDate.objects.filter(scope='user', user=user)
         couple = Couple.live_for_user(user)
-        couple_dates = PlannedDate.objects.filter(
-            scope='couple',
-            couple=couple
-        ) if couple else PlannedDate.objects.none()
-
+        couple_dates = (
+            PlannedDate.objects.filter(scope='couple', couple=couple)
+            if couple else PlannedDate.objects.none()
+        )
         return personal_dates | couple_dates
 
     def perform_create(self, serializer):
         user = self.request.user
+        extra = {'created_by': user}
+
+        # When creating from a catalog activity, default location to area if not set
+        catalog = serializer.validated_data.get('activity_catalog')
+        if catalog and not serializer.validated_data.get('location'):
+            extra['location'] = catalog.area
+
         if serializer.validated_data.get('scope') == 'user' and not serializer.validated_data.get('user'):
-            serializer.save(created_by=user, user=user)
-        else:
-            serializer.save(created_by=user)
+            extra['user'] = user
+
+        serializer.save(**extra)
 
     @action(detail=False, methods=['get'])
     def current(self, request):
-        """Get current (active) planned date for user."""
         user = request.user
-
-        # Get user's current planned date
-        personal_date = PlannedDate.objects.filter(
-            scope='user',
-            user=user,
-            status='planned'
-        ).first()
-
+        personal_date = PlannedDate.objects.filter(scope='user', user=user, status='planned').first()
         if personal_date:
-            serializer = self.get_serializer(personal_date)
-            return Response(serializer.data)
+            return Response(self.get_serializer(personal_date).data)
 
-        # Get couple's current planned date if user has active couple
         couple = Couple.live_for_user(user)
         if couple:
-            couple_date = PlannedDate.objects.filter(
-                scope='couple',
-                couple=couple,
-                status='planned'
-            ).first()
-
+            couple_date = PlannedDate.objects.filter(scope='couple', couple=couple, status='planned').first()
             if couple_date:
-                serializer = self.get_serializer(couple_date)
-                return Response(serializer.data)
+                return Response(self.get_serializer(couple_date).data)
 
-        return Response(
-            {"detail": "No planned date"},
-            status=status.HTTP_404_NOT_FOUND
-        )
+        return Response({'detail': 'No planned date'}, status=status.HTTP_404_NOT_FOUND)
 
     @action(detail=False, methods=['get'])
     def personal(self, request):
-        """Get personal planned dates only."""
-        dates = PlannedDate.objects.filter(
-            scope='user',
-            user=request.user
-        )
-        serializer = self.get_serializer(dates, many=True)
-        return Response(serializer.data)
+        dates = PlannedDate.objects.filter(scope='user', user=request.user)
+        return Response(self.get_serializer(dates, many=True).data)
 
     @action(detail=False, methods=['get'])
     def couple(self, request):
-        """Get couple planned dates (if user has active couple)."""
         couple = Couple.live_for_user(request.user)
         if not couple:
-            return Response(
-                {"detail": "No active couple"},
-                status=status.HTTP_404_NOT_FOUND
-            )
-
-        dates = PlannedDate.objects.filter(
-            scope='couple',
-            couple=couple
-        )
-        serializer = self.get_serializer(dates, many=True)
-        return Response(serializer.data)
+            return Response({'detail': 'No active couple'}, status=status.HTTP_404_NOT_FOUND)
+        dates = PlannedDate.objects.filter(scope='couple', couple=couple)
+        return Response(self.get_serializer(dates, many=True).data)
 
     def destroy(self, request, *args, **kwargs):
-        """Delete a planned date if user owns it."""
-        # Get the item without queryset filtering to check ownership
         pk = kwargs.get('pk')
         try:
             date = PlannedDate.objects.get(pk=pk)
         except PlannedDate.DoesNotExist:
-            return Response(
-                {"detail": "Not found"},
-                status=status.HTTP_404_NOT_FOUND
-            )
+            return Response({'detail': 'Not found'}, status=status.HTTP_404_NOT_FOUND)
 
-        # Check ownership
         if date.scope == 'user' and date.user != request.user:
-            return Response(
-                {"detail": "You cannot delete this date"},
-                status=status.HTTP_403_FORBIDDEN
-            )
+            return Response({'detail': 'You cannot delete this date'}, status=status.HTTP_403_FORBIDDEN)
 
         if date.scope == 'couple':
             couple = Couple.live_for_user(request.user)
             if not couple or date.couple != couple:
-                return Response(
-                    {"detail": "You cannot delete this date"},
-                    status=status.HTTP_403_FORBIDDEN
-                )
+                return Response({'detail': 'You cannot delete this date'}, status=status.HTTP_403_FORBIDDEN)
 
         return super().destroy(request, *args, **kwargs)
 
+
+# ============================================
+# DISCOVER VIEWSET + VIEWS
+# ============================================
+
+PRICE_TO_BUDGET = {
+    'Free': 'free',
+    '€':    'low',
+    '€€':   'medium',
+    '€€€':  'high',
+    'Luxury': 'luxury',
+}
+
+TIME_TO_CODE = {
+    'Morning':    'morning',
+    'Afternoon':  'afternoon',
+    'Evening':    'evening',
+    'Flexible':   'flexible',
+    'Late night': 'evening',
+}
+
+
+class DiscoverPagination(LimitOffsetPagination):
+    default_limit = 24
+    max_limit = 60
+
+
+class ActivityCatalogViewSet(ReadOnlyModelViewSet):
+    """Read-only catalog browse. Mounted at /api/discover/activities/."""
+    permission_classes = [IsAuthenticated]
+    serializer_class = DiscoverActivitySerializer
+    pagination_class = DiscoverPagination
+
+    def get_queryset(self):
+        qs = (ActivityCatalog.objects
+              .filter(is_active=True)
+              .select_related('category', 'activity_type')
+              .prefetch_related('tags'))
+
+        params = self.request.query_params
+
+        q = params.get('q')
+        if q:
+            qs = qs.filter(
+                Q(title__icontains=q) |
+                Q(area__icontains=q) |
+                Q(description_short__icontains=q) |
+                Q(tags__name__icontains=q)
+            ).distinct()
+
+        category = params.get('category')
+        if category:
+            qs = qs.filter(category__code=category)
+
+        areas = params.getlist('area')
+        if areas:
+            qs = qs.filter(area__in=areas)
+
+        tags = params.getlist('tag')
+        if tags:
+            qs = qs.filter(tags__name__in=tags).distinct()
+
+        price_params = params.getlist('price')
+        if price_params:
+            budget_levels = [PRICE_TO_BUDGET[p] for p in price_params if p in PRICE_TO_BUDGET]
+            if budget_levels:
+                qs = qs.filter(budget_level__in=budget_levels)
+
+        time_params = params.getlist('time')
+        if time_params:
+            time_codes = [TIME_TO_CODE[t] for t in time_params if t in TIME_TO_CODE]
+            if time_codes:
+                qs = qs.filter(time_of_day__in=time_codes)
+
+        city = params.get('city', 'Lisbon')
+        qs = qs.filter(city=city)
+
+        ordering = params.get('ordering', 'id')
+        valid_orderings = {'id', '-id', 'title', '-title', 'created_at', '-created_at'}
+        if ordering in valid_orderings:
+            qs = qs.order_by(ordering)
+
+        return qs
+
+    def get_serializer_context(self):
+        ctx = super().get_serializer_context()
+        user = self.request.user
+        couple = Couple.live_for_user(user)
+        wish_q = Q(scope='user', user=user)
+        if couple:
+            wish_q |= Q(scope='couple', couple=couple)
+        ctx['saved_scope_map'] = {
+            str(item.activity_catalog_id): item.scope
+            for item in WishlistItem.objects.filter(wish_q, activity_catalog__isnull=False)
+                                            .only('activity_catalog_id', 'scope')
+        }
+        return ctx
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def activity_categories(request):
+    categories = (ActivityCategory.objects
+                  .filter(is_active=True)
+                  .annotate(count=Count('activities', filter=Q(activities__is_active=True)))
+                  .order_by('sort_order', 'name'))
+    return Response([{'slug': c.code, 'label': c.name, 'count': c.count} for c in categories])
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def activity_areas(request):
+    city = request.query_params.get('city', 'Lisbon')
+    areas = (ActivityCatalog.objects
+             .filter(is_active=True, city=city)
+             .values_list('area', flat=True)
+             .distinct()
+             .order_by('area'))
+    return Response(list(areas))
+
+
+@api_view(['GET'])
+@permission_classes([IsAuthenticated])
+def activity_tags(request):
+    tags = (ActivityTag.objects
+            .filter(is_active=True)
+            .values_list('name', flat=True)
+            .order_by('name'))
+    return Response([{'label': t} for t in tags])

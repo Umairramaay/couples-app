@@ -87,7 +87,7 @@ class ActivityCatalogAdmin(admin.ModelAdmin):
             'fields': ('id', 'title', 'slug', 'seed_id'),
         }),
         ('Location', {
-            'fields': ('city', 'area', 'location_address', 'latitude', 'longitude'),
+            'fields': ('location_name', 'city', 'area', 'location_address', 'latitude', 'longitude'),
         }),
         ('Categorization', {
             'fields': ('category', 'activity_type', 'tags'),
