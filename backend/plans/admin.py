@@ -78,7 +78,7 @@ class ActivityCatalogAdmin(admin.ModelAdmin):
     list_display = ('title', 'category', 'activity_type', 'city', 'area', 'romance_level', 'budget_level', 'is_active')
     list_filter = ('category', 'activity_type', 'city', 'area', 'indoor_outdoor', 'time_of_day',
                    'budget_level', 'romance_level', 'energy_level', 'is_active', 'created_at')
-    search_fields = ('title', 'slug', 'description_short', 'area')
+    search_fields = ('title', 'slug', 'description_short', 'area', 'location_address')
     readonly_fields = ('created_at', 'updated_at', 'id')
     filter_horizontal = ('tags',)
 
@@ -87,7 +87,7 @@ class ActivityCatalogAdmin(admin.ModelAdmin):
             'fields': ('id', 'title', 'slug', 'seed_id'),
         }),
         ('Location', {
-            'fields': ('city', 'area'),
+            'fields': ('city', 'area', 'location_address', 'latitude', 'longitude'),
         }),
         ('Categorization', {
             'fields': ('category', 'activity_type', 'tags'),
@@ -162,7 +162,10 @@ class PlannedDateAdmin(admin.ModelAdmin):
             'fields': ('scope', 'user', 'couple'),
         }),
         ('Date Details', {
-            'fields': ('wishlist_item', 'activity_catalog', 'scheduled_at', 'location', 'note', 'status'),
+            'fields': ('wishlist_item', 'activity_catalog', 'scheduled_at', 'status', 'note'),
+        }),
+        ('Location', {
+            'fields': ('location', 'location_address', 'latitude', 'longitude'),
         }),
         ('Metadata', {
             'fields': ('created_by', 'created_at', 'updated_at'),
