@@ -23,7 +23,7 @@ RUN useradd -m -u 1000 appuser
 # Copy app code and entrypoint
 COPY --chown=appuser:appuser . .
 COPY --chown=appuser:appuser docker/entrypoint.sh /app/entrypoint.sh
-RUN chmod +x /app/entrypoint.sh
+RUN sed -i 's/\r$//' /app/entrypoint.sh && chmod +x /app/entrypoint.sh
 
 USER appuser
 
