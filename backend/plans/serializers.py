@@ -1,14 +1,40 @@
+import urllib.parse
 from rest_framework import serializers
+from django.db.models import Q
 from .models import WishlistItem, PlannedDate, ActivityCategory, ActivityType, ActivityTag, ActivityCatalog
 from accounts.serializers import UserSerializer
 from couples.serializers import CoupleSerializer
+
+BUDGET_TO_PRICE = {
+    'free':   'Free',
+    'low':    '€',
+    'medium': '€€',
+    'high':   '€€€',
+    'luxury': 'Luxury',
+}
+
+TIME_DISPLAY = {
+    'morning':   'Morning',
+    'afternoon': 'Afternoon',
+    'evening':   'Evening',
+    'flexible':  'Flexible',
+}
 
 
 class WishlistItemSerializer(serializers.ModelSerializer):
     created_by = UserSerializer(read_only=True)
     shared_by = UserSerializer(read_only=True)
     source_user = UserSerializer(read_only=True)
-    
+    # Write: accept activity_catalog_id; Read: echo the FK value back
+    activity_catalog_id = serializers.PrimaryKeyRelatedField(
+        queryset=ActivityCatalog.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+        source='activity_catalog',
+    )
+    # title is optional when activity_catalog_id is provided
+    title = serializers.CharField(required=False, max_length=255)
+
     class Meta:
         model = WishlistItem
         fields = (
@@ -19,6 +45,7 @@ class WishlistItemSerializer(serializers.ModelSerializer):
             'title',
             'description',
             'status',
+            'activity_catalog_id',
             'created_by',
             'shared_at',
             'shared_by',
@@ -27,22 +54,20 @@ class WishlistItemSerializer(serializers.ModelSerializer):
             'updated_at',
         )
         read_only_fields = ('id', 'created_by', 'created_at', 'updated_at')
-    
+
     def validate(self, data):
-        """Ensure exactly one owner based on scope."""
+        """Ensure exactly one owner based on scope, and title is present (or inferrable from catalog)."""
         ownership_fields = {'scope', 'user', 'couple'}
         if self.instance and not ownership_fields.intersection(data.keys()):
             return data
 
-        # Handle partial updates by using existing instance values if not provided
         scope = data.get('scope', getattr(self.instance, 'scope', None) if self.instance else None)
         user = data.get('user', getattr(self.instance, 'user', None) if self.instance else None)
         couple = data.get('couple', getattr(self.instance, 'couple', None) if self.instance else None)
-        
-        # For new items with scope='user', user_id will be set by perform_create
+
         if not self.instance and scope == 'user' and user is None:
             return data
-        
+
         if scope == 'user':
             if user is None or couple is not None:
                 raise serializers.ValidationError(
@@ -53,7 +78,12 @@ class WishlistItemSerializer(serializers.ModelSerializer):
                 raise serializers.ValidationError(
                     "Couple scope must have couple_id set and user_id null"
                 )
-        
+
+        # Require title unless a catalog activity is supplying it
+        if not self.instance:
+            if not data.get('title') and not data.get('activity_catalog'):
+                raise serializers.ValidationError({'title': 'Title is required when not linking to a catalog activity.'})
+
         return data
 
 
@@ -69,7 +99,21 @@ class PlannedDateSerializer(serializers.ModelSerializer):
         allow_null=True,
         source='wishlist_item'
     )
-    
+    activity_catalog_id = serializers.PrimaryKeyRelatedField(
+        queryset=ActivityCatalog.objects.filter(is_active=True),
+        required=False,
+        allow_null=True,
+        source='activity_catalog',
+    )
+    title = serializers.SerializerMethodField()
+
+    def get_title(self, obj):
+        if obj.wishlist_item:
+            return obj.wishlist_item.title
+        if obj.activity_catalog:
+            return obj.activity_catalog.title
+        return ''
+
     class Meta:
         model = PlannedDate
         fields = (
@@ -77,6 +121,7 @@ class PlannedDateSerializer(serializers.ModelSerializer):
             'scope',
             'user',
             'couple',
+            'title',
             'scheduled_at',
             'location',
             'location_address',
@@ -86,6 +131,7 @@ class PlannedDateSerializer(serializers.ModelSerializer):
             'status',
             'wishlist_item',
             'wishlist_item_id',
+            'activity_catalog_id',
             'created_by',
             'shared_at',
             'shared_by',
@@ -94,26 +140,17 @@ class PlannedDateSerializer(serializers.ModelSerializer):
             'updated_at',
         )
         read_only_fields = ('id', 'created_by', 'created_at', 'updated_at')
-        # Suppress auto-generated UniqueTogetherValidator from UniqueConstraint —
-        # those validators access data['scope'] as a dict key, which fails on
-        # PATCH requests that only send status. Uniqueness is enforced manually below.
         validators = []
 
     def validate(self, data):
-        """Ensure exactly one owner based on scope and check unique constraints."""
-        # For partial updates that only change non-ownership fields (status, note, etc.),
-        # skip ownership validation — the instance already has a valid, consistent scope/user/couple.
         ownership_fields = {'scope', 'user', 'couple'}
         if self.instance and not ownership_fields.intersection(data.keys()):
             return data
 
-        # Handle partial updates by using existing instance values if not provided
         scope = data.get('scope', getattr(self.instance, 'scope', None) if self.instance else None)
         user = data.get('user', getattr(self.instance, 'user', None) if self.instance else None)
         couple = data.get('couple', getattr(self.instance, 'couple', None) if self.instance else None)
-        status = data.get('status', getattr(self.instance, 'status', None) if self.instance else None)
 
-        # For new personal items, user is auto-set in perform_create
         if not self.instance and scope == 'user' and user is None:
             return data
 
@@ -132,7 +169,7 @@ class PlannedDateSerializer(serializers.ModelSerializer):
 
 
 # ============================================
-# ACTIVITY SERIALIZERS
+# ACTIVITY CATALOG SERIALIZERS
 # ============================================
 
 class ActivityCategorySerializer(serializers.ModelSerializer):
@@ -170,3 +207,51 @@ class ActivityCatalogSerializer(serializers.ModelSerializer):
             'source_type', 'booking_needed', 'is_active', 'created_at'
         )
 
+
+class DiscoverActivitySerializer(serializers.ModelSerializer):
+    """Read-only serializer shaped for the /api/discover/ endpoints."""
+    category = serializers.SerializerMethodField()
+    activity_type = serializers.CharField(source='activity_type.name', read_only=True)
+    tags = serializers.SerializerMethodField()
+    price_band = serializers.SerializerMethodField()
+    time_of_day = serializers.SerializerMethodField()
+    saved_scope = serializers.SerializerMethodField()
+    gmaps_url = serializers.SerializerMethodField()
+
+    class Meta:
+        model = ActivityCatalog
+        fields = (
+            'id', 'slug', 'title', 'location_name',
+            'category', 'activity_type',
+            'area', 'city',
+            'price_band', 'time_of_day',
+            'description_short',
+            'tags',
+            'source_type',
+            'latitude', 'longitude',
+            'provider_external_id',
+            'maps_url', 'gmaps_url',
+            'saved_scope',
+        )
+
+    def get_category(self, obj):
+        return {'slug': obj.category.code, 'label': obj.category.name}
+
+    def get_tags(self, obj):
+        return [t.name for t in obj.tags.all()]
+
+    def get_price_band(self, obj):
+        return BUDGET_TO_PRICE.get(obj.budget_level, obj.budget_level)
+
+    def get_time_of_day(self, obj):
+        return TIME_DISPLAY.get(obj.time_of_day, obj.time_of_day)
+
+    def get_gmaps_url(self, obj):
+        if obj.maps_url:
+            return obj.maps_url
+        q = urllib.parse.quote(f"{obj.title}, {obj.area}, {obj.city}")
+        return f"https://www.google.com/maps/search/?api=1&query={q}"
+
+    def get_saved_scope(self, obj):
+        saved_map = self.context.get('saved_scope_map', {})
+        return saved_map.get(str(obj.id))

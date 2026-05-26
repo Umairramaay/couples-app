@@ -165,6 +165,8 @@ export interface PlannedDate {
   scope: 'user' | 'couple';
   user: number | null;
   couple: number | null;
+  title: string;
+  activity_catalog_id: string | null;
   wishlist_item: WishlistItem | null;
   wishlist_item_id: number | null;
   scheduled_at: string | null;

@@ -48,6 +48,19 @@ export type LetterTone = keyof typeof letterTones;
 
 export const radii = { sm: 6, md: 8, lg: 10 } as const;
 
+export const categoryColors = {
+  food:      'oklch(0.62 0.13 60)',
+  outdoors:  'oklch(0.55 0.10 145)',
+  culture:   'oklch(0.55 0.08 270)',
+  romantic:  'oklch(0.58 0.13 20)',
+  nightlife: 'oklch(0.50 0.10 300)',
+  wellness:  'oklch(0.62 0.08 170)',
+  active:    'oklch(0.62 0.12 230)',
+  family:    'oklch(0.62 0.10 90)',
+} as const;
+
+export type CategorySlug = keyof typeof categoryColors;
+
 export const motion = {
   durFast: 120,
   durBase: 180,

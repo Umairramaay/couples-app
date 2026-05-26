@@ -17,11 +17,12 @@ import { DateCard } from '../components/DateCard';
 import { PlanDateSheet } from '../components/PlanDateSheet';
 import { InviteBanner } from '../components/InviteBanner';
 import { ProfileDrawer } from '../components/ProfileDrawer';
+import DiscoverTab from '../components/DiscoverTab';
 
 import type { WishlistItem, PlannedDate, CreateWishlistRequest } from '../types/auth';
 
 type Scope = 'user' | 'couple';
-type Subtab = 'overview' | 'wishlist' | 'dates';
+type Subtab = 'overview' | 'wishlist' | 'dates' | 'discover';
 
 
 // ─── Overview tab ────────────────────────────────────────────
@@ -570,9 +571,10 @@ export default function TogetherPage() {
           value={subtab}
           onChange={(v) => setSubtab(v as Subtab)}
           items={[
-            { v: 'overview', label: 'Overview' },
-            { v: 'wishlist', label: 'Wishlist', count: wishCount },
-            { v: 'dates',    label: 'Dates',    count: datesCount },
+            { v: 'overview',  label: 'Overview' },
+            { v: 'wishlist',  label: 'Wishlist', count: wishCount },
+            { v: 'dates',     label: 'Dates',    count: datesCount },
+            { v: 'discover',  label: 'Discover' },
           ]}
         />
       </div>
@@ -609,6 +611,14 @@ export default function TogetherPage() {
           onPlanNew={() => setPlanStandalone(true)}
           onComplete={handleComplete}
           onCancel={handleCancel}
+        />
+      )}
+
+      {subtab === 'discover' && (
+        <DiscoverTab
+          scope={scope}
+          coupleId={couple?.id}
+          userId={user?.id}
         />
       )}
 

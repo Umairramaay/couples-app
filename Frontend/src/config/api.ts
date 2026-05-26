@@ -31,6 +31,12 @@ export const API_CONFIG = {
       PLANNED_DATES_COUPLE: '/plans/planned-dates/couple/',
       PLANNED_DATES_CURRENT: '/plans/planned-dates/current/',
     },
+    DISCOVER: {
+      ACTIVITIES: '/discover/activities/',
+      CATEGORIES: '/discover/categories/',
+      AREAS: '/discover/areas/',
+      TAGS: '/discover/tags/',
+    },
   },
 } as const;
 
