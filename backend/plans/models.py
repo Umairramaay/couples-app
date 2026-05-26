@@ -210,6 +210,9 @@ class ActivityCatalog(models.Model):
     provider_external_id = models.CharField(max_length=255, null=True, blank=True)
     provider_url = models.URLField(null=True, blank=True)
     maps_url = models.URLField(null=True, blank=True)
+    location_address = models.CharField(max_length=500, null=True, blank=True)
+    latitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
+    longitude = models.DecimalField(max_digits=9, decimal_places=6, null=True, blank=True)
     last_synced_at = models.DateTimeField(null=True, blank=True)
 
     # Timestamps
@@ -232,6 +235,7 @@ class ActivityCatalog(models.Model):
                 fields=['city', 'area', 'is_active'],
                 name='idx_activity_location'
             ),
+            models.Index(fields=['latitude', 'longitude'], name='idx_activity_coords'),
             models.Index(
                 fields=['category_id', 'is_active'],
                 condition=models.Q(is_active=True),
