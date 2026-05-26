@@ -1,19 +1,8 @@
 import { useState } from 'react';
 import { tokens } from '../styles/tokens';
 import { ScopeChip } from './ui/ScopeChip';
-import { StatusChip } from './ui/StatusChip';
 import { Btn } from './ui/Btn';
 import type { WishlistItem } from '../types/auth';
-
-function timeAgo(dateStr: string) {
-  const diff = Date.now() - new Date(dateStr).getTime();
-  const days = Math.floor(diff / 86400000);
-  if (days === 0) return 'today';
-  if (days === 1) return '1d';
-  if (days < 30) return `${days}d`;
-  const months = Math.floor(days / 30);
-  return `${months}mo`;
-}
 
 interface WishCardProps {
   item: WishlistItem;
@@ -87,21 +76,7 @@ export function WishCard({ item, compact = false, onPlan, onPromote, onArchive }
           gap: 12,
         }}
       >
-        <div
-          style={{
-            fontFamily: tokens.sans,
-            fontSize: 12,
-            color: tokens.ink3,
-            display: 'flex',
-            alignItems: 'center',
-            gap: 6,
-          }}
-        >
-          {(() => { const t = timeAgo(item.created_at); return t === 'today' ? 'added today' : `added ${t} ago`; })()}
-          <StatusChip status={item.status} />
-        </div>
-
-        {!muted && (
+{!muted && (
           <div style={{ display: 'flex', gap: 8 }}>
             {isPersonal && item.status !== 'archived' && onPromote && (
               <Btn variant="ghost" size="sm" icon="heart" onClick={() => onPromote(item)}>

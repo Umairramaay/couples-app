@@ -1,7 +1,6 @@
 import { useState } from 'react';
 import { tokens } from '../styles/tokens';
 import { ScopeChip } from './ui/ScopeChip';
-import { StatusChip } from './ui/StatusChip';
 import { Btn } from './ui/Btn';
 import { Icon } from './ui/Icon';
 import type { PlannedDate } from '../types/auth';
@@ -193,7 +192,6 @@ export function DateCard({ item, variant = 'default', onComplete, onCancel, onEd
           </div>
           <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-end', gap: 4 }}>
             <ScopeChip scope={item.scope} />
-            <StatusChip status={item.status} />
           </div>
         </div>
 
