@@ -65,7 +65,9 @@ export function WishCard({ item, compact = false, onPlan, onPromote, onArchive }
             </div>
           )}
         </div>
-        <ScopeChip scope={item.scope} />
+        <div style={{ alignSelf: 'flex-start' }}>
+          <ScopeChip scope={item.scope} />
+        </div>
       </div>
 
       <div
@@ -77,7 +79,7 @@ export function WishCard({ item, compact = false, onPlan, onPromote, onArchive }
         }}
       >
 {!muted && (
-          <div style={{ display: 'flex', gap: 8 }}>
+          <div style={{ display: 'flex', gap: 8, marginLeft: 'auto' }}>
             {isPersonal && item.status !== 'archived' && onPromote && (
               <Btn variant="ghost" size="sm" icon="heart" onClick={() => onPromote(item)}>
                 Share
