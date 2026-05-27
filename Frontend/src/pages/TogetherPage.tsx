@@ -64,7 +64,7 @@ function OverviewTab({
       {/* hero next date */}
       <div>
         <SectionHead
-          title={nextDate ? (nextDate.wishlist_item?.title ?? 'Next date') : 'Nothing on the calendar.'}
+          title={nextDate ? (nextDate.wishlist_item?.title ?? 'Next date') : 'No adventures yet.'}
           as="h2"
           size="sm"
           action={
@@ -167,6 +167,7 @@ function WishlistTab({
   onPromote,
   onArchive,
   onAddIdea,
+  onDiscover,
 }: {
   scope: Scope;
   wishlist: WishlistItem[];
@@ -174,6 +175,7 @@ function WishlistTab({
   onPromote: (item: WishlistItem) => void;
   onArchive: (item: WishlistItem) => void;
   onAddIdea: () => void;
+  onDiscover: () => void;
 }) {
   const filtered = wishlist.filter((w) => w.scope === scope);
   const active = filtered.filter((w) => w.status === 'active');
@@ -206,9 +208,14 @@ function WishlistTab({
         as="h1"
         size="lg"
         action={
-          <Btn variant="primary" scope={scope} size="sm" icon="plus" onClick={onAddIdea}>
-            Add an idea
-          </Btn>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Btn variant="quiet" size="sm" onClick={onDiscover}>
+              Discover Lisbon
+            </Btn>
+            <Btn variant="primary" scope={scope} size="sm" icon="plus" onClick={onAddIdea}>
+              Add an idea
+            </Btn>
+          </div>
         }
       />
 
@@ -257,12 +264,14 @@ function DatesTab({
   onPlanNew,
   onComplete,
   onCancel,
+  onDiscover,
 }: {
   scope: Scope;
   dates: PlannedDate[];
   onPlanNew: () => void;
   onComplete: (item: PlannedDate) => void;
   onCancel: (item: PlannedDate) => void;
+  onDiscover: () => void;
 }) {
   const filtered = dates.filter((d) => d.scope === scope);
   const upcoming = filtered
@@ -300,9 +309,14 @@ function DatesTab({
         as="h1"
         size="lg"
         action={
-          <Btn variant="primary" scope={scope} size="sm" icon="cal" onClick={onPlanNew}>
-            Plan a date
-          </Btn>
+          <div style={{ display: 'flex', gap: 8 }}>
+            <Btn variant="quiet" size="sm" onClick={onDiscover}>
+              Discover Lisbon
+            </Btn>
+            <Btn variant="primary" scope={scope} size="sm" icon="cal" onClick={onPlanNew}>
+              Plan a date
+            </Btn>
+          </div>
         }
       />
 
@@ -317,7 +331,7 @@ function DatesTab({
         </div>
       ) : (
         <Empty
-          title="No dates planned."
+          title="Nothing on the calendar."
           sub="A coffee, a dinner, a surprise — it counts."
           action={<Btn variant="primary" scope={scope} size="sm" icon="cal" onClick={onPlanNew}>Plan a date</Btn>}
         />
@@ -601,6 +615,7 @@ export default function TogetherPage() {
           onPromote={handlePromote}
           onArchive={handleArchive}
           onAddIdea={() => setAddIdeaOpen(true)}
+          onDiscover={() => setSubtab('discover')}
         />
       )}
 
@@ -611,6 +626,7 @@ export default function TogetherPage() {
           onPlanNew={() => setPlanStandalone(true)}
           onComplete={handleComplete}
           onCancel={handleCancel}
+          onDiscover={() => setSubtab('discover')}
         />
       )}
 

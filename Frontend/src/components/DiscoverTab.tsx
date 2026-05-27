@@ -90,6 +90,12 @@ function StaticTileMap({ lat, lng, height }: { lat: number; lng: number; height:
   );
 }
 
+function filterTags(tags: string[], activity_type: string, categoryLabel: string): string[] {
+  const normalize = (s: string) => s.toLowerCase().replace(/s$/, '');
+  const skip = [activity_type, categoryLabel].map(normalize);
+  return tags.filter(t => !skip.includes(normalize(t)));
+}
+
 // ─── Category chip ────────────────────────────────────────────
 function CategoryChip({ slug }: { slug: string }) {
   const color = categoryColors[slug as ActivityCategorySlug] ?? tokens.ink3;
@@ -335,18 +341,21 @@ function ActivityDetailModal({
             </p>
           )}
 
-          {activity.tags.length > 0 && (
-            <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
-              {activity.tags.map(t => (
-                <span key={t} style={{
-                  fontFamily: tokens.sans, fontSize: 11, fontWeight: 500,
-                  color: tokens.ink2, background: tokens.surfaceAlt,
-                  padding: '4px 9px', borderRadius: 4,
-                  border: `1px solid ${tokens.ruleSoft}`,
-                }}>{t}</span>
-              ))}
-            </div>
-          )}
+          {(() => {
+              const filtered = filterTags(activity.tags, activity.activity_type, activity.category.label);
+              return filtered.length > 0 ? (
+                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap' }}>
+                  {filtered.map(t => (
+                    <span key={t} style={{
+                      fontFamily: tokens.sans, fontSize: 11, fontWeight: 500,
+                      color: tokens.ink2, background: tokens.surfaceAlt,
+                      padding: '4px 9px', borderRadius: 4,
+                      border: `1px solid ${tokens.ruleSoft}`,
+                    }}>{t}</span>
+                  ))}
+                </div>
+              ) : null;
+            })()}
 
           <MapPreview activity={activity} height={160} />
 
@@ -512,8 +521,8 @@ function FilterStrip({
         </button>
       </div>
 
-      {/* Category chips — horizontal scroll */}
-      <div style={{ display: 'flex', gap: 6, overflowX: 'auto', paddingBottom: 2 }}>
+      {/* Category chips — clip overflow, no scroll */}
+      <div style={{ display: 'flex', gap: 6, overflow: 'hidden', flexWrap: 'nowrap' }}>
         <FilterChip active={!category} onClick={() => setCategory(null)}>All</FilterChip>
         {categories.map(c => (
           <FilterChip key={c.slug} active={category === c.slug}
@@ -683,18 +692,21 @@ function ActivityCard({
         <span>{activity.price_band}</span>
       </div>
 
-      {activity.tags.length > 0 && (
-        <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
-          {activity.tags.slice(0, 4).map(tag => (
-            <span key={tag} style={{
-              fontFamily: tokens.sans, fontSize: 10, fontWeight: 500,
-              color: tokens.ink3, background: tokens.paper,
-              padding: '2px 7px', borderRadius: 3,
-              border: `1px solid ${tokens.ruleSoft}`,
-            }}>{tag}</span>
-          ))}
-        </div>
-      )}
+      {(() => {
+          const filtered = filterTags(activity.tags, activity.activity_type, activity.category.label).slice(0, 4);
+          return filtered.length > 0 ? (
+            <div style={{ display: 'flex', gap: 4, flexWrap: 'wrap' }}>
+              {filtered.map(tag => (
+                <span key={tag} style={{
+                  fontFamily: tokens.sans, fontSize: 10, fontWeight: 500,
+                  color: tokens.ink3, background: tokens.paper,
+                  padding: '2px 7px', borderRadius: 3,
+                  border: `1px solid ${tokens.ruleSoft}`,
+                }}>{tag}</span>
+              ))}
+            </div>
+          ) : null;
+        })()}
 
       <div style={{
         display: 'flex', gap: 6, marginTop: 4,

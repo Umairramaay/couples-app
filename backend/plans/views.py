@@ -282,7 +282,8 @@ def activity_areas(request):
 @permission_classes([IsAuthenticated])
 def activity_tags(request):
     tags = (ActivityTag.objects
-            .filter(is_active=True)
+            .filter(is_active=True, activities__is_active=True)
             .values_list('name', flat=True)
+            .distinct()
             .order_by('name'))
     return Response([{'label': t} for t in tags])
