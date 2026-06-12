@@ -3,9 +3,6 @@ set -e
 
 COMPOSE="docker compose --profile prod"
 
-echo "==> Pulling latest changes..."
-git pull origin main
-
 echo "==> Rebuilding and restarting backend..."
 $COMPOSE up -d --build --no-deps backend
 
