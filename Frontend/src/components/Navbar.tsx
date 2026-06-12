@@ -14,7 +14,7 @@ interface NavbarProps {
 function Wordmark() {
   return (
     <div style={{ display: 'inline-flex', alignItems: 'baseline', gap: 2, fontFamily: tokens.serif }}>
-      <span style={{ fontSize: 22, color: tokens.ink, fontWeight: 500, letterSpacing: -0.3 }}>Romance</span>
+      <span style={{ fontSize: 22, color: tokens.ink, fontWeight: 500, letterSpacing: -0.3 }}>Date planner</span>
       <span style={{ fontSize: 22, fontStyle: 'italic', fontWeight: 400, color: tokens.couple, letterSpacing: -0.3 }}>.</span>
     </div>
   );
