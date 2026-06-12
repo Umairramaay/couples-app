@@ -6,6 +6,10 @@ export type ActivityPriceBand = 'Free' | '€' | '€€' | '€€€' | 'Luxur
 
 export type ActivityTimeOfDay = 'Morning' | 'Afternoon' | 'Evening' | 'Flexible';
 
+export type ActivityEnergy = 'low' | 'medium' | 'high';
+
+export type ActivitySetting = 'indoor' | 'outdoor' | 'mixed';
+
 export interface ActivityCategory {
   slug: ActivityCategorySlug;
   label: string;
@@ -28,6 +32,8 @@ export interface Activity {
   city: string;
   price_band: ActivityPriceBand;
   time_of_day: ActivityTimeOfDay;
+  energy_level: ActivityEnergy;
+  indoor_outdoor: ActivitySetting;
   description_short: string | null;
   tags: string[];
   source_type: string;

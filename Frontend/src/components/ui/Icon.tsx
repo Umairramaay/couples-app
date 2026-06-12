@@ -17,6 +17,8 @@ const PATHS: Record<string, string> = {
   map:      'M9 4 4 6v14l5-2 6 2 5-2V4l-5 2-6-2Z M9 4v14 M15 6v14',
   bell:     'M6 16V11a6 6 0 0 1 12 0v5l1.5 2H4.5L6 16ZM10 20a2 2 0 0 0 4 0',
   link:     'M10 14a5 5 0 0 0 7 0l3-3a5 5 0 0 0-7-7l-1.5 1.5M14 10a5 5 0 0 0-7 0l-3 3a5 5 0 0 0 7 7L12 18.5',
+  refresh:  'M4 11a8 8 0 0 1 13.9-4.5M20 5v4h-4M20 13a8 8 0 0 1-13.9 4.5M4 19v-4h4',
+  sparkle:  'M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3Z',
 };
 
 interface IconProps {
