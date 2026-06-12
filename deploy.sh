@@ -3,6 +3,10 @@ set -e
 
 COMPOSE="docker compose --profile prod"
 
+echo "==> Fixing staticfiles volume ownership..."
+docker run --rm -v couples-app_backend_static:/staticfiles alpine \
+  chown -R 1000:1000 /staticfiles 2>/dev/null || true
+
 echo "==> Rebuilding and restarting backend..."
 $COMPOSE up -d --build --no-deps backend
 
