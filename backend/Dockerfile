@@ -17,8 +17,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends gcc \
     && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/*
 
-# Create non-root user
-RUN useradd -m -u 1000 appuser
+# Create non-root user and staticfiles dir with correct ownership
+RUN useradd -m -u 1000 appuser && mkdir -p /app/staticfiles && chown appuser:appuser /app/staticfiles
 
 # Copy app code and entrypoint
 COPY --chown=appuser:appuser . .

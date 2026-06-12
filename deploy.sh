@@ -9,9 +9,6 @@ $COMPOSE up -d --build --no-deps backend
 echo "==> Running DB migrations..."
 $COMPOSE exec backend python manage.py migrate --no-input
 
-echo "==> Collecting static files..."
-$COMPOSE exec backend python manage.py collectstatic --no-input
-
 echo "==> Rebuilding and restarting frontend..."
 $COMPOSE up -d --build --no-deps frontend
 
