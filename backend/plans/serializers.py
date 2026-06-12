@@ -225,6 +225,7 @@ class DiscoverActivitySerializer(serializers.ModelSerializer):
             'category', 'activity_type',
             'area', 'city',
             'price_band', 'time_of_day',
+            'energy_level', 'indoor_outdoor',
             'description_short',
             'tags',
             'source_type',

@@ -1,4 +1,4 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { tokens, categoryColors } from '../styles/tokens';
 import { Icon } from './ui/Icon';
 import { Btn } from './ui/Btn';
@@ -659,8 +659,6 @@ function ActivityCard({
         </span>
       )}
 
-      <CategoryChip slug={activity.category.slug} />
-
       <div style={{
         fontFamily: tokens.serif,
         fontSize: 21, fontWeight: 500, lineHeight: 1.15,
@@ -725,9 +723,266 @@ function ActivityCard({
   );
 }
 
+// ─── Decide-for-us mode ───────────────────────────────────────
+const HAND_SIZE = 3;
+
+type EnergyAns = 'any' | 'low' | 'medium' | 'high';
+type BudgetAns = 'any' | 'free' | 'cheap' | 'splurge';
+type SettingAns = 'any' | 'indoor' | 'outdoor';
+interface DecideAnswers { energy: EnergyAns; budget: BudgetAns; setting: SettingAns; }
+
+const DECIDE_QUESTIONS = [
+  { key: 'energy' as const, prompt: 'Energy', options: [
+    { val: 'any' as const, label: 'Surprise us' },
+    { val: 'low' as const, label: 'Chill' },
+    { val: 'medium' as const, label: 'Balanced' },
+    { val: 'high' as const, label: 'Active' },
+  ] },
+  { key: 'budget' as const, prompt: 'Budget', options: [
+    { val: 'any' as const, label: 'Any' },
+    { val: 'free' as const, label: 'Free' },
+    { val: 'cheap' as const, label: '€–€€' },
+    { val: 'splurge' as const, label: '€€€+' },
+  ] },
+  { key: 'setting' as const, prompt: 'Setting', options: [
+    { val: 'any' as const, label: 'Either' },
+    { val: 'indoor' as const, label: 'Indoors' },
+    { val: 'outdoor' as const, label: 'Outdoors' },
+  ] },
+];
+
+function budgetMatches(band: ActivityPriceBand, ans: BudgetAns): boolean {
+  switch (ans) {
+    case 'free':    return band === 'Free';
+    case 'cheap':   return band === '€' || band === '€€';
+    case 'splurge': return band === '€€€' || band === 'Luxury';
+    default:        return true;
+  }
+}
+
+function settingMatches(io: Activity['indoor_outdoor'], ans: SettingAns): boolean {
+  if (ans === 'indoor')  return io === 'indoor' || io === 'mixed';
+  if (ans === 'outdoor') return io === 'outdoor' || io === 'mixed';
+  return true;
+}
+
+function activityMatches(a: Activity, ans: DecideAnswers): boolean {
+  return (ans.energy === 'any' || a.energy_level === ans.energy)
+    && budgetMatches(a.price_band, ans.budget)
+    && settingMatches(a.indoor_outdoor, ans.setting);
+}
+
+function shuffle<T>(arr: T[]): T[] {
+  const a = arr.slice();
+  for (let i = a.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [a[i], a[j]] = [a[j], a[i]];
+  }
+  return a;
+}
+
+/**
+ * Pick HAND_SIZE items that feel like a real choice: prefer distinct
+ * categories first, then contrasting energy/budget, then fill with whatever
+ * remains. Input should already exclude recently-shown items.
+ */
+function pickDiverseHand(pool: Activity[]): Activity[] {
+  const shuffled = shuffle(pool);
+  const hand: Activity[] = [];
+  const cats = new Set<string>();
+  for (const a of shuffled) {
+    if (hand.length >= HAND_SIZE) break;
+    if (!cats.has(a.category.slug)) { hand.push(a); cats.add(a.category.slug); }
+  }
+  if (hand.length < HAND_SIZE) {
+    const combos = new Set(hand.map(a => `${a.energy_level}|${a.price_band}`));
+    for (const a of shuffled) {
+      if (hand.length >= HAND_SIZE) break;
+      if (hand.includes(a)) continue;
+      const combo = `${a.energy_level}|${a.price_band}`;
+      if (!combos.has(combo)) { hand.push(a); combos.add(combo); }
+    }
+    for (const a of shuffled) {
+      if (hand.length >= HAND_SIZE) break;
+      if (!hand.includes(a)) hand.push(a);
+    }
+  }
+  return hand;
+}
+
+function DecideChip({ label, active, scope, onClick }: {
+  label: string; active: boolean; scope: Scope; onClick: () => void;
+}) {
+  const accent = scope === 'couple' ? tokens.couple : tokens.personal;
+  return (
+    <button onClick={onClick} style={{
+      fontFamily: tokens.sans, fontSize: 13, fontWeight: active ? 600 : 500,
+      padding: '8px 14px', borderRadius: 999, cursor: 'pointer',
+      border: `1px solid ${active ? accent : tokens.rule}`,
+      background: active ? accent : tokens.surface,
+      color: active ? '#fff' : tokens.ink2,
+      transition: 'all 120ms ease',
+    }}>{label}</button>
+  );
+}
+
+function DecideMode({
+  activities, loading, scope, onOpen, onSave, onPlan, onBrowseAll,
+}: {
+  activities: Activity[];
+  loading: boolean;
+  scope: Scope;
+  onOpen: (a: Activity) => void;
+  onSave: (a: Activity) => void;
+  onPlan: (a: Activity) => void;
+  onBrowseAll: () => void;
+}) {
+  const [answers, setAnswers] = useState<DecideAnswers>({ energy: 'any', budget: 'any', setting: 'any' });
+  const [phase, setPhase] = useState<'asking' | 'result'>('asking');
+  const [hand, setHand] = useState<Activity[]>([]);
+  const seenRef = useRef<Set<string>>(new Set());
+
+  const pool = useMemo(
+    () => activities.filter(a => activityMatches(a, answers)),
+    [activities, answers],
+  );
+
+  // Draw a fresh hand. Skips already-shown items until the filtered pool is
+  // exhausted, then reshuffles the whole deck (avoiding an immediate repeat
+  // of the hand currently on screen when the pool is large enough).
+  const drawFrom = useCallback((p: Activity[], prevHand: Activity[]) => {
+    if (p.length === 0) { setHand([]); return; }
+    const need = Math.min(HAND_SIZE, p.length);
+    let available = p.filter(a => !seenRef.current.has(a.id));
+    if (available.length < need) {
+      const prevIds = new Set(prevHand.map(a => a.id));
+      const fresh = p.filter(a => !prevIds.has(a.id));
+      available = fresh.length >= need ? fresh : p;
+      seenRef.current = new Set();
+    }
+    const next = pickDiverseHand(available);
+    next.forEach(a => seenRef.current.add(a.id));
+    setHand(next);
+  }, []);
+
+  const showHand = useCallback(() => {
+    seenRef.current = new Set();
+    drawFrom(pool, []);
+    setPhase('result');
+  }, [drawFrom, pool]);
+
+  const reroll = useCallback(() => drawFrom(pool, hand), [drawFrom, pool, hand]);
+
+  if (phase === 'asking') {
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 24 }}>
+        <div style={{
+          background: tokens.surface, border: `1px solid ${tokens.ruleSoft}`,
+          borderRadius: 12, padding: '26px 24px',
+          display: 'flex', flexDirection: 'column', gap: 24,
+        }}>
+          <div>
+            <h2 style={{
+              margin: 0, fontFamily: tokens.serif, fontSize: 22, fontWeight: 500,
+              color: tokens.ink, letterSpacing: -0.3,
+            }}>Let us decide</h2>
+            <p style={{
+              margin: '6px 0 0', fontFamily: tokens.sans, fontSize: 13,
+              color: tokens.ink3, lineHeight: 1.5,
+            }}>Three quick taps and we’ll deal you three ideas — no endless scrolling.</p>
+          </div>
+
+          {DECIDE_QUESTIONS.map(q => (
+            <div key={q.key} style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
+              <span style={{
+                fontFamily: tokens.sans, fontSize: 11, fontWeight: 600,
+                letterSpacing: 0.6, textTransform: 'uppercase', color: tokens.ink3,
+              }}>{q.prompt}</span>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                {q.options.map(o => (
+                  <DecideChip key={o.val} label={o.label} scope={scope}
+                    active={answers[q.key] === o.val}
+                    onClick={() => setAnswers(prev => ({ ...prev, [q.key]: o.val }) as DecideAnswers)} />
+                ))}
+              </div>
+            </div>
+          ))}
+
+          <div style={{ display: 'flex', alignItems: 'center', gap: 14, flexWrap: 'wrap', paddingTop: 4 }}>
+            <Btn variant="primary" size="md" scope={scope} icon="sparkle"
+              onClick={showHand} disabled={loading || pool.length === 0}>
+              {loading ? 'Loading…' : 'Deal me three'}
+            </Btn>
+            <span style={{ fontFamily: tokens.sans, fontSize: 12, color: tokens.ink3 }}>
+              {loading ? '' : pool.length === 0 ? 'Nothing matches — loosen a choice.' : `${pool.length} ideas match`}
+            </span>
+          </div>
+        </div>
+
+        <button onClick={onBrowseAll} style={{
+          alignSelf: 'center', background: 'none', border: 'none', cursor: 'pointer',
+          fontFamily: tokens.sans, fontSize: 12.5, color: tokens.ink3,
+          textDecoration: 'underline', textUnderlineOffset: 3,
+        }}>or browse all {activities.length} ideas</button>
+      </div>
+    );
+  }
+
+  const answerSummary = [
+    answers.energy !== 'any' && DECIDE_QUESTIONS[0].options.find(o => o.val === answers.energy)?.label,
+    answers.budget !== 'any' && DECIDE_QUESTIONS[1].options.find(o => o.val === answers.budget)?.label,
+    answers.setting !== 'any' && DECIDE_QUESTIONS[2].options.find(o => o.val === answers.setting)?.label,
+  ].filter(Boolean).join(' · ') || 'Anything goes';
+
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: 20 }}>
+      <div style={{ display: 'flex', alignItems: 'flex-start', justifyContent: 'space-between', gap: 12, flexWrap: 'wrap' }}>
+        <div>
+          <h2 style={{ margin: 0, fontFamily: tokens.serif, fontSize: 20, fontWeight: 500, color: tokens.ink }}>
+            Your three
+          </h2>
+          <p style={{ margin: '4px 0 0', fontFamily: tokens.sans, fontSize: 12.5, color: tokens.ink3 }}>
+            {answerSummary} · pick one together
+          </p>
+        </div>
+        <button onClick={() => setPhase('asking')} style={{
+          background: 'none', border: `1px solid ${tokens.rule}`, borderRadius: 999,
+          cursor: 'pointer', padding: '7px 14px',
+          fontFamily: tokens.sans, fontSize: 12.5, color: tokens.ink2,
+        }}>Change answers</button>
+      </div>
+
+      {hand.length > 0 ? (
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(260px, 1fr))', gap: 12 }}>
+          {hand.map(a => (
+            <ActivityCard key={a.id} activity={a} scope={scope}
+              onOpen={onOpen} onSave={onSave} onPlan={onPlan} />
+          ))}
+        </div>
+      ) : (
+        <Empty title="Nothing matches those answers." sub="Loosen one and try again." />
+      )}
+
+      {pool.length > 0 && (
+        <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 2 }}>
+          <Btn variant="primary" size="md" scope={scope} icon="refresh" onClick={reroll}>
+            Reroll
+          </Btn>
+        </div>
+      )}
+      {pool.length > 0 && pool.length <= HAND_SIZE && (
+        <p style={{ textAlign: 'center', margin: 0, fontFamily: tokens.sans, fontSize: 11.5, color: tokens.ink4 }}>
+          Only {pool.length} match these answers — reroll just reshuffles them.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ─── Main DiscoverTab ─────────────────────────────────────────
 export default function DiscoverTab({ scope, coupleId, userId }: DiscoverTabProps) {
   const { addToast } = useToast();
+  const [mode, setMode] = useState<'decide' | 'browse'>('decide');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState<ActivityCategorySlug | null>(null);
   const [areas, setAreas] = useState<string[]>([]);
@@ -751,6 +1006,8 @@ export default function DiscoverTab({ scope, coupleId, userId }: DiscoverTabProp
   };
 
   const { data, isFetching } = useActivities(query);
+  // Full pool for "decide for us" mode (hand selection happens client-side).
+  const { data: allData, isFetching: allFetching } = useActivities({ limit: 200 });
   const { data: categoriesData } = useActivityCategories();
   const { data: areasData } = useActivityAreas();
   const { data: tagsData } = useActivityTags();
@@ -802,6 +1059,7 @@ export default function DiscoverTab({ scope, coupleId, userId }: DiscoverTabProp
   };
 
   const activities = data?.results ?? [];
+  const allActivities = allData?.results ?? [];
   const total = data?.count ?? 0;
   const hasMore = total > offset + PAGE;
 
@@ -824,71 +1082,107 @@ export default function DiscoverTab({ scope, coupleId, userId }: DiscoverTabProp
           margin: '6px 0 0',
           fontFamily: tokens.sans, fontSize: 13, color: tokens.ink3, lineHeight: 1.5,
         }}>
-          Hand-picked things to do, eat, and see. More cities coming.
+          {mode === 'decide'
+            ? 'Skip the scroll — answer three questions and we’ll deal you a hand to pick from.'
+            : 'Hand-picked things to do, eat, and see. More cities coming.'}
         </p>
       </div>
 
-      <FilterStrip
-        search={search} setSearch={v => { setSearch(v); setOffset(0); }}
-        category={category} setCategory={v => { setCategory(v); setOffset(0); }}
-        areas={areas} toggleArea={toggleArea} setAreas={v => { setAreas(v); setOffset(0); }}
-        vibes={vibes} toggleVibe={toggleVibe} setVibes={v => { setVibes(v); setOffset(0); }}
-        prices={prices} togglePrice={togglePrice} setPrices={v => { setPrices(v); setOffset(0); }}
-        times={times} toggleTime={toggleTime} setTimes={v => { setTimes(v); setOffset(0); }}
-        categories={categories}
-        allAreas={allAreas}
-        allVibes={allVibes}
-        resultCount={total}
-      />
+      <div style={{
+        display: 'inline-flex', alignSelf: 'flex-start',
+        background: tokens.paper, border: `1px solid ${tokens.ruleSoft}`,
+        borderRadius: 999, padding: 3, gap: 2,
+      }}>
+        {([['decide', 'Decide for us'], ['browse', 'Browse all']] as const).map(([m, label]) => {
+          const active = mode === m;
+          return (
+            <button key={m} onClick={() => setMode(m)} style={{
+              fontFamily: tokens.sans, fontSize: 12.5, fontWeight: active ? 600 : 500,
+              padding: '7px 16px', borderRadius: 999, cursor: 'pointer', border: 'none',
+              background: active ? tokens.surface : 'transparent',
+              color: active ? tokens.ink : tokens.ink3,
+              boxShadow: active ? '0 1px 3px rgba(0,0,0,0.08)' : 'none',
+              transition: 'all 120ms ease',
+            }}>{label}</button>
+          );
+        })}
+      </div>
 
-      {activities.length > 0 ? (
+      {mode === 'decide' ? (
+        <DecideMode
+          activities={allActivities}
+          loading={allFetching && allActivities.length === 0}
+          scope={scope}
+          onOpen={setOpenActivity}
+          onSave={a => handleSave(a, scope)}
+          onPlan={a => setOpenActivity(a)}
+          onBrowseAll={() => setMode('browse')}
+        />
+      ) : (
         <>
-          <div style={{
-            display: 'grid',
-            gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-            gap: 12,
-            opacity: isFetching ? 0.6 : 1,
-            transition: 'opacity 150ms ease',
-          }}>
-            {activities.map(act => (
-              <ActivityCard
-                key={act.id}
-                activity={act}
-                scope={scope}
-                onOpen={setOpenActivity}
-                onSave={a => handleSave(a, scope)}
-                onPlan={a => setOpenActivity(a)}
-              />
-            ))}
-          </div>
+          <FilterStrip
+            search={search} setSearch={v => { setSearch(v); setOffset(0); }}
+            category={category} setCategory={v => { setCategory(v); setOffset(0); }}
+            areas={areas} toggleArea={toggleArea} setAreas={v => { setAreas(v); setOffset(0); }}
+            vibes={vibes} toggleVibe={toggleVibe} setVibes={v => { setVibes(v); setOffset(0); }}
+            prices={prices} togglePrice={togglePrice} setPrices={v => { setPrices(v); setOffset(0); }}
+            times={times} toggleTime={toggleTime} setTimes={v => { setTimes(v); setOffset(0); }}
+            categories={categories}
+            allAreas={allAreas}
+            allVibes={allVibes}
+            resultCount={total}
+          />
 
-          {hasMore && (
-            <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}>
-              <Btn variant="quiet" size="md"
-                onClick={() => setOffset(o => o + PAGE)}
-                disabled={isFetching}>
-                {isFetching ? 'Loading…' : `Load more (${total - offset - PAGE} remaining)`}
-              </Btn>
+          {activities.length > 0 ? (
+            <>
+              <div style={{
+                display: 'grid',
+                gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+                gap: 12,
+                opacity: isFetching ? 0.6 : 1,
+                transition: 'opacity 150ms ease',
+              }}>
+                {activities.map(act => (
+                  <ActivityCard
+                    key={act.id}
+                    activity={act}
+                    scope={scope}
+                    onOpen={setOpenActivity}
+                    onSave={a => handleSave(a, scope)}
+                    onPlan={a => setOpenActivity(a)}
+                  />
+                ))}
+              </div>
+
+              {hasMore && (
+                <div style={{ display: 'flex', justifyContent: 'center', paddingTop: 8 }}>
+                  <Btn variant="quiet" size="md"
+                    onClick={() => setOffset(o => o + PAGE)}
+                    disabled={isFetching}>
+                    {isFetching ? 'Loading…' : `Load more (${total - offset - PAGE} remaining)`}
+                  </Btn>
+                </div>
+              )}
+            </>
+          ) : !isFetching ? (
+            <Empty
+              title="No ideas match those filters."
+              sub="Try removing a few filters, or clear them all."
+              action={
+                <Btn variant="quiet" size="sm" onClick={() => {
+                  setSearch(''); setCategory(null); setAreas([]);
+                  setVibes([]); setPrices([]); setTimes([]);
+                }}>
+                  Clear filters
+                </Btn>
+              }
+            />
+          ) : (
+            <div style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink3, padding: '24px 0' }}>
+              Loading…
             </div>
           )}
         </>
-      ) : !isFetching ? (
-        <Empty
-          title="No ideas match those filters."
-          sub="Try removing a few filters, or clear them all."
-          action={
-            <Btn variant="quiet" size="sm" onClick={() => {
-              setSearch(''); setCategory(null); setAreas([]);
-              setVibes([]); setPrices([]); setTimes([]);
-            }}>
-              Clear filters
-            </Btn>
-          }
-        />
-      ) : (
-        <div style={{ fontFamily: tokens.sans, fontSize: 13, color: tokens.ink3, padding: '24px 0' }}>
-          Loading…
-        </div>
       )}
 
       {openActivity && (
