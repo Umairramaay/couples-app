@@ -32,6 +32,8 @@ ENV/
 !.env.production.example                 # Template for production (commit this)
 .env.docker
 .env
+.env.old
+.env.prod
 # IDEs
 .vscode/
 .idea/
