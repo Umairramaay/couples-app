@@ -54,7 +54,7 @@ export function PlanDateSheet({
 
   const handleSubmit = () => {
     const scheduled_at = scheduledDate
-      ? `${scheduledDate}T${scheduledTime || '00:00'}:00`
+      ? new Date(`${scheduledDate}T${scheduledTime || '00:00'}`).toISOString()
       : undefined;
     const data: CreatePlannedDateRequest = {
       scope,
