@@ -83,7 +83,7 @@ export const storage = {
 Create `mobile/.env`:
 
 ```
-EXPO_PUBLIC_API_BASE_URL=http://localhost:8000/api
+EXPO_PUBLIC_API_BASE_URL=http://localhost:8001/api
 ```
 
 For production, this will be the live backend URL. Do not hardcode it anywhere else.

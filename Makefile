@@ -46,9 +46,9 @@ dev:
 	docker-compose up -d
 	@echo "$(GREEN)✓ Services started$(NC)"
 	@echo ""
-	@echo "Frontend: http://localhost:5173"
-	@echo "Backend:  http://localhost:8000"
-	@echo "Admin:    http://localhost:8000/admin"
+	@echo "Frontend: http://localhost:3001"
+	@echo "Backend:  http://localhost:8001"
+	@echo "Admin:    http://localhost:8001/admin"
 	@echo ""
 
 down:

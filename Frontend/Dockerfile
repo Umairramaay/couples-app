@@ -8,7 +8,7 @@ RUN npm install
 COPY . .
 COPY nginx.conf /tmp/nginx.conf
 
-ARG VITE_API_BASE_URL=http://localhost:8000/api
+ARG VITE_API_BASE_URL=http://localhost:8001/api
 ENV VITE_API_BASE_URL=${VITE_API_BASE_URL}
 ENV NODE_ENV=production
 
