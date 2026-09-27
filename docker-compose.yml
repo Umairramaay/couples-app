@@ -66,6 +66,9 @@ services:
 
 
   frontend:
+    # Built by CI and pulled on EC2 (see .github/workflows/docker-build.yml).
+    # Locally, `docker compose up --build` still builds it from ./Frontend.
+    image: ${FRONTEND_IMAGE:-ghcr.io/umairramaay/couples-app/frontend:latest}
     build:
       context: ./Frontend
       target: production
