@@ -17,9 +17,9 @@ cd couples-app
 # Start all services with docker-compose
 docker-compose up -d
 
-# Frontend: http://localhost:5173
-# Backend: http://localhost:8000
-# Admin: http://localhost:8000/admin (admin/qwerty@1122)
+# Frontend: http://localhost:3001
+# Backend: http://localhost:8001
+# Admin: http://localhost:8001/admin (admin/qwerty@1122)
 ```
 
 ### Stop Everything
@@ -156,13 +156,13 @@ docker-compose up -d --build
 - **Features**: Real-time UI with hot reload
 
 ### Backend API
-- **URL**: http://localhost:8000
+- **URL**: http://localhost:8001
 - **Tech**: Django 4.2, DRF, Channels (WebSockets), Daphne
 - **Features**: REST API, real-time chat via WebSockets
 
 ### Database
 - **Type**: PostgreSQL 16
-- **Host**: localhost:5433 (external)
+- **Host**: not exposed to the host (Docker network only)
 - **Internal**: db:5432
 - **GUI**: http://localhost:5050 (PgAdmin)
 
@@ -180,7 +180,7 @@ docker-compose up -d --build
 **Admin User**:
 - Username: `admin`
 - Password: `qwerty@1122`
-- Access: http://localhost:8000/admin
+- Access: http://localhost:8001/admin
 
 **Database**:
 - User: `pulse`
@@ -204,7 +204,7 @@ docker-compose up -d --build
 ```
 
 ### Port already in use
-The app uses ports: 5173 (frontend), 8000 (backend), 5433 (database), 6379 (redis), 80/443 (nginx)
+The app uses host ports: 3001 (frontend), 8001 (backend), 80 (nginx). The database is not exposed to the host.
 
 ### View errors
 ```bash
