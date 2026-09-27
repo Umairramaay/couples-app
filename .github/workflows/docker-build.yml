@@ -4,11 +4,58 @@ on:
   push:
     branches: [main]
 
+env:
+  FRONTEND_IMAGE: ghcr.io/umairramaay/couples-app/frontend
+
 jobs:
+
+  build-frontend:
+    name: Build frontend image
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: write
+
+    steps:
+      - name: Check VITE_API_BASE_URL secret
+        run: |
+          if [ -z "${{ secrets.VITE_API_BASE_URL }}" ]; then
+            echo "::error::Repository secret VITE_API_BASE_URL is not set"
+            exit 1
+          fi
+
+      - uses: actions/checkout@v4
+
+      - uses: docker/setup-buildx-action@v3
+
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - uses: docker/build-push-action@v6
+        with:
+          context: ./Frontend
+          target: production
+          # EC2 architecture; use linux/arm64 for Graviton (t4g/m7g/...) instances
+          platforms: linux/amd64
+          build-args: |
+            VITE_API_BASE_URL=${{ secrets.VITE_API_BASE_URL }}
+          push: true
+          tags: |
+            ${{ env.FRONTEND_IMAGE }}:latest
+            ${{ env.FRONTEND_IMAGE }}:${{ github.sha }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
 
   deploy:
     name: Deploy to EC2
+    needs: build-frontend
     runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      packages: read
 
     steps:
       - name: SSH and deploy
@@ -17,12 +64,14 @@ jobs:
           host: ${{ secrets.EC2_HOST }}
           username: ${{ secrets.EC2_USER }}
           key: ${{ secrets.EC2_SSH_KEY }}
-          envs: GITHUB_TOKEN,REPO
+          envs: GITHUB_TOKEN,GITHUB_ACTOR,REPO
           script: |
             cd ~/couples-app
             git pull https://x-access-token:$GITHUB_TOKEN@github.com/$REPO.git main
+            echo "$GITHUB_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
             chmod +x deploy.sh
             ./deploy.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GITHUB_ACTOR: ${{ github.actor }}
           REPO: ${{ github.repository }}
